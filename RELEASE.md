@@ -1,4 +1,4 @@
-# Pereplyot v0.25.0 "Held Margin"
+# Pereplyot v0.26.0 "Steady Leaf"
 
 Install via Flatpak:
 
@@ -18,9 +18,9 @@ flatpak update io.github.calstfrancis.Pereplyot
 
 ### What's new
 
-Pereplyot helps Porog get you back to where you were.
+A page that stays put, and scans that print clean.
 
-**Where you were.** The status file Pereplyot keeps for Porog now also holds your newest highlight in each document, and Porog shows it under the document it offers to resume. **What's new.** Porog can show this list from the icon on Pereplyot's row. The reader itself is unchanged.
+**No more jumping.** When a book's page sizes finish loading, or you return to a tab, Pereplyot keeps your place within the page instead of snapping to its top. **Printing says what it will print.** The Print window names pages the way the document numbers them, with the file's own number in brackets, and says how the print dialog will count them. **Scans without the dark background.** A Lighten background slider, with a preview, brings a scan's paper toward white and leaves the ink and layout alone.
 
 ---
 

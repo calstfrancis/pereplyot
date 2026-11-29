@@ -51,6 +51,7 @@ mod pdfium_lock;
 pub mod perf;
 pub mod posture;
 pub mod print;
+pub mod print_pages;
 pub mod reader_host;
 pub mod refindex;
 pub mod reflow;

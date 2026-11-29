@@ -49,15 +49,13 @@ pub(super) fn install_scan(ui: &PdfUi) {
                 rebuild_notes();
             }
             if layout_changed && continuous_toggle.is_active() {
-                rebuild_continuous_view_for_zoom(
+                rebuild_keeping_place(
                     &host,
                     &reader,
                     &continuous_box,
                     &continuous_scroll,
                     &reader_window,
                 );
-                let page = reader.borrow().page;
-                scroll_continuous_to_page(&reader, &continuous_scroll, page);
             }
         }),
     );

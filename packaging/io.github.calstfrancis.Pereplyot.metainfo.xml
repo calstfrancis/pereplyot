@@ -59,6 +59,13 @@
 
   <!-- Release entries are added at actual release time, never for dev builds. -->
   <releases>
+    <release version="0.26.0" date="2026-11-29">
+      <description>
+        <p>0.26.0 "Steady Leaf" — the page no longer jumps to its top when a book's page sizes finish loading or
+        you return to a tab. Printing names each page as the document numbers it with the file's number in
+        brackets, and a Lighten background slider prints scans without the dark paper.</p>
+      </description>
+    </release>
     <release version="0.25.0" date="2026-11-17">
       <description>
         <p>0.25.0 "Held Margin" — Porog, the Fond suite launcher, now shows your newest highlight under the document it

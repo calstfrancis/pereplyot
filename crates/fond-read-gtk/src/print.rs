@@ -64,6 +64,9 @@ pub struct Look {
     pub page_numbers: bool,
     pub cite: bool,
     pub fit: Fit,
+    /// 0 to 1: how far to raise the paper tone of a scanned page toward white.
+    pub lighten: f64,
+    pub stamp: bool,
 }
 
 impl Default for Look {
@@ -78,6 +81,8 @@ impl Default for Look {
             page_numbers: true,
             cite: true,
             fit: Fit::Page,
+            lighten: 0.0,
+            stamp: false,
         }
     }
 }
@@ -91,6 +96,7 @@ impl Look {
         self.size = self.size.clamp(SIZE_RANGE.0, SIZE_RANGE.1);
         self.line_spacing = self.line_spacing.clamp(SPACING_RANGE.0, SPACING_RANGE.1);
         self.margin_mm = self.margin_mm.clamp(MARGIN_RANGE.0, MARGIN_RANGE.1);
+        self.lighten = self.lighten.clamp(0.0, 1.0);
         self
     }
 
@@ -133,7 +139,12 @@ pub struct Pages {
     /// 1-based.
     pub current: u32,
     pub count: u32,
+    /// The document's own page numbers, by 0-based page; empty where it has none.
+    pub labels: Vec<Option<String>>,
 }
+
+/// A page rendered once for the preview: its pixels, size and paper tone.
+type PreviewBase = (Vec<u8>, u32, u32, [f64; 3]);
 
 pub type ChapterPrint = Rc<dyn Fn(&gtk4::Window)>;
 
@@ -439,6 +450,7 @@ fn run_pages_job(
     let op = new_operation(title);
     op.set_n_pages(pages.len() as i32);
     let path = source.path.clone();
+    let labels = source.labels.clone();
     let look = look.clone();
     op.connect_draw_page(move |_, ctx, page_nr| {
         let Some(&page) = pages.get(page_nr as usize) else {
@@ -448,6 +460,10 @@ fn run_pages_job(
             return;
         };
         let mut data = clip.rgba;
+        if look.lighten > 0.0 {
+            let paper = crate::print_pages::paper_level(&data);
+            crate::print_pages::lighten(&mut data, paper, look.lighten);
+        }
         for px in data.chunks_exact_mut(4) {
             px.swap(0, 2);
         }
@@ -471,6 +487,7 @@ fn run_pages_job(
             Fit::Actual => 1.0,
         };
         let cr = ctx.cairo_context();
+        let _ = cr.save();
         cr.translate(
             margin + (aw - pt_w * fit) / 2.0,
             margin + (ah - pt_h * fit) / 2.0,
@@ -482,6 +499,21 @@ fn run_pages_job(
         let _ = cr.set_source_surface(&surface, 0.0, 0.0);
         cr.source().set_filter(gtk4::cairo::Filter::Good);
         let _ = cr.paint();
+        let _ = cr.restore();
+        if look.stamp {
+            let edge = 14.0;
+            let name = crate::print_pages::page_name(&labels, page);
+            let tag = small_layout(
+                ctx,
+                &name,
+                8.0,
+                ctx.width() - 2.0 * edge,
+                pango::Alignment::Right,
+            );
+            cr.set_source_rgb(0.35, 0.35, 0.35);
+            cr.move_to(edge, ctx.height() - edge - 10.0);
+            pangocairo::functions::show_layout(&cr, &tag);
+        }
     });
     launch(op, parent, action);
 }
@@ -532,12 +564,13 @@ pub fn show(parent: &impl IsA<gtk4::Window>, request: Request) {
         return;
     }
 
+    let request = Rc::new(request);
     let look = Rc::new(RefCell::new(Look::load()));
     let dialog = adw::Window::new();
     dialog.set_title(Some("Print"));
     dialog.set_modal(true);
     dialog.set_transient_for(Some(&parent));
-    dialog.set_default_size(440, 640);
+    dialog.set_default_size(460, 760);
 
     let page = adw::PreferencesPage::new();
 
@@ -550,11 +583,17 @@ pub fn show(parent: &impl IsA<gtk4::Window>, request: Request) {
     )));
     what.add(&scope_row);
     let range_row = adw::EntryRow::new();
-    range_row.set_title("Pages (for example 1-5, 8, 11-)");
+    range_row.set_title("File pages, counted from 1 (for example 1-5, 8, 11-)");
     if let Some(p) = &request.pages {
         range_row.set_text(&format!("1-{}", p.count));
     }
     what.add(&range_row);
+    let summary_row = adw::ActionRow::new();
+    summary_row.set_title("Will print");
+    summary_row.set_subtitle_lines(0);
+    summary_row.set_use_markup(false);
+    summary_row.add_css_class("property");
+    what.add(&summary_row);
     page.add(&what);
 
     let text_group = adw::PreferencesGroup::new();
@@ -598,7 +637,89 @@ pub fn show(parent: &impl IsA<gtk4::Window>, request: Request) {
     let cite_row = adw::SwitchRow::new();
     cite_row.set_title("Source and page at the bottom");
     layout_group.add(&cite_row);
+    let stamp_row = adw::SwitchRow::new();
+    stamp_row.set_title("Mark each sheet with its page number");
+    stamp_row.set_subtitle("A small “iv (4)” at the foot: the document's number, then the file's");
+    layout_group.add(&stamp_row);
     page.add(&layout_group);
+
+    let scan_group = adw::PreferencesGroup::new();
+    scan_group.set_title("Scanned pages");
+    scan_group.set_description(Some(
+        "Lightens the paper of a scan so it does not print as a dark block. Ink and layout stay as they are.",
+    ));
+    let lighten_row = adw::ActionRow::new();
+    lighten_row.set_title("Lighten background");
+    let lighten_scale = gtk4::Scale::with_range(gtk4::Orientation::Horizontal, 0.0, 100.0, 1.0);
+    lighten_scale.set_width_request(220);
+    lighten_scale.set_valign(gtk4::Align::Center);
+    lighten_scale.set_draw_value(true);
+    lighten_scale.set_value_pos(gtk4::PositionType::Right);
+    lighten_row.add_suffix(&lighten_scale);
+    scan_group.add(&lighten_row);
+    let preview = gtk4::Picture::new();
+    preview.set_content_fit(gtk4::ContentFit::Contain);
+    preview.set_can_shrink(true);
+    preview.set_height_request(340);
+    preview.add_css_class("card");
+    let preview_caption = gtk4::Label::new(None);
+    preview_caption.add_css_class("caption");
+    preview_caption.add_css_class("dim-label");
+    preview_caption.set_margin_top(6);
+    let preview_box = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+    preview_box.set_margin_top(6);
+    preview_box.append(&preview);
+    preview_box.append(&preview_caption);
+    scan_group.add(&preview_box);
+    page.add(&scan_group);
+
+    let base: Rc<RefCell<Option<PreviewBase>>> = Rc::new(RefCell::new(None));
+    let refresh_preview: Rc<dyn Fn()> = {
+        let base = base.clone();
+        let preview = preview.clone();
+        let lighten_scale = lighten_scale.clone();
+        Rc::new(move || {
+            let guard = base.borrow();
+            let Some((rgba, w, h, paper)) = guard.as_ref() else {
+                return;
+            };
+            let mut shown = rgba.clone();
+            crate::print_pages::lighten(&mut shown, *paper, lighten_scale.value() / 100.0);
+            let texture = gtk4::gdk::MemoryTexture::new(
+                *w as i32,
+                *h as i32,
+                gtk4::gdk::MemoryFormat::R8g8b8a8,
+                &glib::Bytes::from_owned(shown),
+                *w as usize * 4,
+            );
+            preview.set_paintable(Some(&texture));
+        })
+    };
+    if let Some(p) = &request.pages {
+        preview_caption.set_text(&format!(
+            "Page {}",
+            crate::print_pages::page_name(&p.labels, p.current)
+        ));
+        let (path, page_no) = (p.path.clone(), p.current);
+        let base = base.clone();
+        let refresh_preview = refresh_preview.clone();
+        glib::spawn_future_local(async move {
+            let done = gtk4::gio::spawn_blocking(move || {
+                crate::clip::render_page(&path, page_no, 0.9)
+                    .map(|(clip, _, _)| (clip.rgba, clip.width, clip.height))
+            })
+            .await;
+            if let Ok(Some((rgba, w, h))) = done {
+                let paper = crate::print_pages::paper_level(&rgba);
+                *base.borrow_mut() = Some((rgba, w, h, paper));
+                refresh_preview();
+            }
+        });
+    }
+    lighten_scale.connect_value_changed({
+        let refresh_preview = refresh_preview.clone();
+        move |_| refresh_preview()
+    });
 
     {
         let l = look.borrow();
@@ -611,6 +732,8 @@ pub fn show(parent: &impl IsA<gtk4::Window>, request: Request) {
         header_row.set_active(l.header);
         numbers_row.set_active(l.page_numbers);
         cite_row.set_active(l.cite);
+        stamp_row.set_active(l.stamp);
+        lighten_scale.set_value(l.lighten * 100.0);
     }
 
     let scopes = Rc::new(scopes);
@@ -619,7 +742,31 @@ pub fn show(parent: &impl IsA<gtk4::Window>, request: Request) {
         let scope_row = scope_row.clone();
         move || scopes[(scope_row.selected() as usize).min(scopes.len() - 1)]
     };
+    let update_summary = {
+        let request = request.clone();
+        let summary_row = summary_row.clone();
+        let range_row = range_row.clone();
+        let scope_of = scope_of.clone();
+        Rc::new(move || {
+            use crate::print_pages::summarize;
+            let text = match (scope_of(), &request.pages) {
+                (Scope::Current, Some(p)) => summarize(&p.labels, &[p.current]),
+                (Scope::All, Some(p)) => summarize(&p.labels, &(1..=p.count).collect::<Vec<_>>()),
+                (Scope::Range, Some(p)) => match parse_ranges(&range_row.text(), p.count) {
+                    Some(pages) => summarize(&p.labels, &pages),
+                    None => format!("Not a page range. The file has pages 1 to {}.", p.count),
+                },
+                (Scope::Selection, _) => "The selected text, set in the typeface below".to_string(),
+                (Scope::Chapter, _) => "This chapter, as the reader shows it".to_string(),
+                _ => String::new(),
+            };
+            summary_row.set_subtitle(&text);
+        })
+    };
     let sync = {
+        let update_summary = update_summary.clone();
+        let stamp_row = stamp_row.clone();
+        let scan_group = scan_group.clone();
         let range_row = range_row.clone();
         let text_group = text_group.clone();
         let fit_row = fit_row.clone();
@@ -641,9 +788,16 @@ pub fn show(parent: &impl IsA<gtk4::Window>, request: Request) {
             numbers_row.set_visible(text);
             cite_row.set_visible(text);
             margin_row.set_visible(text || pages);
+            stamp_row.set_visible(pages);
+            scan_group.set_visible(pages);
+            update_summary();
         }
     };
     sync();
+    range_row.connect_changed({
+        let update_summary = update_summary.clone();
+        move |_| update_summary()
+    });
     scope_row.connect_selected_notify({
         let sync = sync.clone();
         move |_| sync()
@@ -660,6 +814,8 @@ pub fn show(parent: &impl IsA<gtk4::Window>, request: Request) {
         let header_row = header_row.clone();
         let numbers_row = numbers_row.clone();
         let cite_row = cite_row.clone();
+        let stamp_row = stamp_row.clone();
+        let lighten_scale = lighten_scale.clone();
         move || {
             let mut l = look.borrow_mut();
             l.face = Face::ALL[(face_row.selected() as usize).min(Face::ALL.len() - 1)];
@@ -675,6 +831,8 @@ pub fn show(parent: &impl IsA<gtk4::Window>, request: Request) {
             l.header = header_row.is_active();
             l.page_numbers = numbers_row.is_active();
             l.cite = cite_row.is_active();
+            l.stamp = stamp_row.is_active();
+            l.lighten = lighten_scale.value() / 100.0;
             let clamped = l.clone().clamped();
             *l = clamped.clone();
             clamped
@@ -684,7 +842,7 @@ pub fn show(parent: &impl IsA<gtk4::Window>, request: Request) {
     let go = {
         let dialog = dialog.clone();
         let parent = parent.clone();
-        let request = Rc::new(request);
+        let request = request.clone();
         let range_row = range_row.clone();
         move |action: gtk4::PrintOperationAction| {
             let look = collect();

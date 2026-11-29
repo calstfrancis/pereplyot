@@ -510,6 +510,80 @@ pub(super) fn rebuild_continuous_view_for_zoom(
     );
 }
 
+/// Where the top of the viewport is: a page and how far down it, 0 to 1.
+pub(super) type Anchor = (u16, f64);
+
+pub(super) fn viewport_anchor(
+    reader: &Rc<RefCell<ReaderState>>,
+    scroll: &gtk4::ScrolledWindow,
+) -> Option<Anchor> {
+    let r = reader.borrow();
+    if r.continuous_offsets.len() < 2 {
+        return None;
+    }
+    let y = (scroll.vadjustment().value() - CONTINUOUS_PAGE_GAP).max(0.0);
+    let page = continuous_page_at(&r.continuous_offsets, y);
+    let span = r.continuous_offsets[page as usize + 1]
+        - r.continuous_offsets[page as usize]
+        - CONTINUOUS_PAGE_GAP;
+    let fraction = (y - r.continuous_offsets[page as usize]) / span.max(1.0);
+    Some((page, fraction.clamp(0.0, 1.0)))
+}
+
+/// Put the top of the viewport back at `anchor`, against the current page positions. Sets the
+/// scrollable height itself, because GTK has not laid the new spacers out yet and would clamp
+/// the value to the old one.
+pub(super) fn restore_anchor(
+    reader: &Rc<RefCell<ReaderState>>,
+    scroll: &gtk4::ScrolledWindow,
+    (page, fraction): Anchor,
+) {
+    let adj = scroll.vadjustment();
+    let (value, upper) = {
+        let r = reader.borrow();
+        let (Some(&top), Some(&next)) = (
+            r.continuous_offsets.get(page as usize),
+            r.continuous_offsets.get(page as usize + 1),
+        ) else {
+            return;
+        };
+        let span = (next - top - CONTINUOUS_PAGE_GAP).max(1.0);
+        let upper = r.continuous_offsets.last().copied().unwrap_or(0.0) + CONTINUOUS_PAGE_GAP;
+        (CONTINUOUS_PAGE_GAP + top + fraction * span, upper)
+    };
+    adj.configure(
+        value.clamp(0.0, (upper - adj.page_size()).max(0.0)),
+        adj.lower(),
+        upper.max(adj.upper()),
+        adj.step_increment(),
+        adj.page_increment(),
+        adj.page_size(),
+    );
+    refresh_continuous_window(reader, scroll, None);
+}
+
+/// `rebuild_continuous_view_for_zoom`, for when the page sizes change under a reader who is in
+/// the middle of a page (the document scan finishing): the same spot stays at the top.
+pub(super) fn rebuild_keeping_place(
+    host: &Rc<dyn ReaderHost>,
+    reader: &Rc<RefCell<ReaderState>>,
+    continuous_box: &gtk4::Box,
+    continuous_scroll: &gtk4::ScrolledWindow,
+    reader_window: &crate::reader_host::HostWindow,
+) {
+    let anchor = viewport_anchor(reader, continuous_scroll);
+    rebuild_continuous_view_for_zoom(
+        host,
+        reader,
+        continuous_box,
+        continuous_scroll,
+        reader_window,
+    );
+    if let Some(anchor) = anchor {
+        restore_anchor(reader, continuous_scroll, anchor);
+    }
+}
+
 /// Re-render one page's `Picture` in continuous-scroll mode in place (after an annotation on
 /// it changed) — its position doesn't move, only its content. Does nothing for a page that has
 /// no widget at the moment.

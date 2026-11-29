@@ -47,7 +47,8 @@ What it does today, in brief:
   restylable text with printed page numbers in the margin and footnotes beside the lines that cite
   them; Tesseract OCR for scans (English bundled; other languages are `.traineddata` files you
   add); hover previews of links and citations; pinned figures; Back/Forward through every jump; a
-  Ctrl+K palette; caret browsing; print (Ctrl+P). EPUBs get printed page numbers, note popovers and
+  Ctrl+K palette; caret browsing; print (Ctrl+P) naming each page as the document and the file number it,
+  with a slider to lighten scanned pages. EPUBs get printed page numbers, note popovers and
   a paginated mode. System / Light / Dark, with sepia and dark page tones.
 - **Marking.** Highlight, underline, strike-out, notes and clipped areas in a four-colour reading
   scheme (key idea, evidence, connection, problem), tags, sticky notes, and import of marks from

@@ -324,6 +324,7 @@ pub(super) fn open_print(
             path: r.path.clone(),
             current: r.page as u32 + 1,
             count: r.count as u32,
+            labels: r.page_labels.clone(),
         };
         (title, selection, pages)
     };

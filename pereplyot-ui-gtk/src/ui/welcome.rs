@@ -10,7 +10,7 @@ use crate::ui::Widgets;
 use std::rc::Rc;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-pub(crate) const RELEASE_NAME: &str = "Held Margin";
+pub(crate) const RELEASE_NAME: &str = "Steady Leaf";
 
 /// Show the window if this version has not been seen: the welcome the first time ever, What's
 /// New after an update. Called when the launcher is actually shown.
@@ -117,12 +117,16 @@ pub fn show(parent: &impl IsA<gtk4::Window>, first_run: bool) {
 /// Updated at release time, with `RELEASE_NAME`.
 pub(crate) const NEW: &[(&str, &str)] = &[
     (
-        "Where you were, for Porog",
-        "Porog now shows your newest highlight under the document it offers to resume, so a file name is not all you have to go on. Nothing changes unless you use Porog.",
+        "The page stays where you put it",
+        "When a book's page sizes finish loading, or you come back to a tab, the view keeps your place within the page instead of snapping to its top.",
     ),
     (
-        "What's new, for Porog",
-        "Porog can show this list from the icon on Pereplyot's row.",
+        "Printing says what it will print",
+        "The Print window names the pages the way the document numbers them, with the file's own number in brackets, and says how the print dialog will count them.",
+    ),
+    (
+        "Print scans without the dark background",
+        "A Lighten background slider, with a preview, brings a scan's paper toward white and leaves the ink and layout alone.",
     ),
 ];
 

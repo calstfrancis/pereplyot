@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.26.0] "Steady Leaf" — 2026-11-29 — A page that stays put, and scans that print clean
+
+### Fixed
+
+- **The page no longer jumps while you read.** When Pereplyot finished reading a document's page sizes
+  (a few moments after opening, and only for books whose pages differ in size, as scans often do), it rebuilt
+  the view and snapped to the top of the current page. It now keeps the spot you were at, to the line. The
+  same went for coming back to a tab or switching view modes: you return to where you were within the page,
+  not its top.
+
+### Changed
+
+- **Printing says what it will print.** The Print window has a "Will print" line naming the pages the way
+  the document numbers them, then the file's own number from 1 in brackets ("iv (4) to 1 (5)"), and says how
+  they are numbered inside the print dialog and its preview (always from 1, whatever pages you chose). The
+  page range is by file page and says so. A new switch marks each sheet with its page number in the same form.
+
+### Added
+
+- **Print scans without the dark background.** A "Lighten background" slider, with a live preview of the
+  page, raises each scanned page's paper tone toward white and leaves the ink and layout where they are. Off
+  by default; the setting is remembered.
+
 ## [0.25.0] "Held Margin" — 2026-11-17 — Where you were, for Porog
 
 ### Added
