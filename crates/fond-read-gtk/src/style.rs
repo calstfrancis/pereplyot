@@ -21,7 +21,7 @@ pub(crate) fn ensure() {
     };
     let css = gtk4::CssProvider::new();
     css.load_from_data(
-        ".page-counter { padding-left: 2px; padding-right: 2px; min-width: 0; } \
+        "button.flat.page-counter { padding: 0; margin: 0; min-width: 0; min-height: 0; font-weight: normal; } \
          .outline-current { font-weight: 700; background-color: alpha(@accent_bg_color, 0.16); } \
          .reading-note-active { background-color: alpha(@accent_bg_color, 0.14); border-radius: 6px; } \
          .pinned-figure { background-color: @card_bg_color; border-radius: 8px; \
