@@ -1,5 +1,43 @@
 # Changelog
 
+## [0.27.0] "True Folio" — 2026-11-30 — Page numbers read off the page, and a print preview of every sheet
+
+### Changed
+
+- **One way to name a page, everywhere.** A page is named by the number printed on it, with the file's own
+  count in brackets where the two differ: "iv (4)". The status bar shows the printed number and "(4 of 320)"
+  beside it (the percentage moves to its tooltip there), Back and Forward name printed pages, and the same
+  convention is typed back: "12" goes to printed page 12, "(12)" to the twelfth page of the file. A page that
+  doesn't exist says which number it couldn't find.
+- **Page numbers you set are easier to get right.** Click the page counter in the status bar (or "Set page
+  numbering…"). Pereplyot reads the number printed at the head or foot of the page and the pages beside it and
+  fills it in, so setting a scan's numbers is usually one click; you can also type it yourself. The dialog shows
+  what that does before you commit: the pages count on from it back to page 1, the front matter before page 1
+  becomes i, ii, iii instead of keeping file numbers that clash with the printed ones, and it names what the
+  last page becomes. Mistakes are flagged as you type, and removing your numbering is a button rather than an
+  empty box. It now also works on a PDF that numbers its own pages wrongly: yours replaces the PDF's, and
+  removing it brings the PDF's back. Search results across your documents use your numbers too.
+- **Printing shows each sheet as it will come out.** The Print window has a preview beside its settings that
+  steps through every sheet of the job and follows each setting as you change it — margins, scale, the text's
+  face and size, lightening.
+- **Your highlights print.** Highlights, underlines, strike-throughs and clipped areas print over the pages,
+  as a marker pen would mark them, so the words under a highlight stay dark. A switch leaves them off.
+- **Printing by the numbers on the page.** The page range is typed as printed ("12-30, iv"; a file page in
+  brackets), and the Print window says what will print as you type — or what is wrong, with Print held back
+  until it is fixed. A PDF with a table of contents gets "Section:" choices for the parts the current page is
+  in, so a chapter prints without looking up its pages.
+- **Scans print clean.** "Lighten scanned pages" is a switch that folds away when off and remembers its
+  strength, now full strength to start with, so grey paper prints white. It also clears the scanner's dark
+  edges and the shadow down the spine. It says so when the page you are printing would come out grey. Hold
+  the preview to compare with the page untouched.
+
+### Fixed
+
+- **A page range chosen in the system print dialog stuck to the next job.** It now starts on all of the job's
+  pages each time, so a second print can't quietly leave pages out.
+- Notes, bookmarks, the command palette's "Go to page", a layer's "no marks on page" message and a note's title
+  all name pages the same way as the status bar.
+
 ## [0.26.0] "Steady Leaf" — 2026-11-29 — A page that stays put, and scans that print clean
 
 ### Fixed

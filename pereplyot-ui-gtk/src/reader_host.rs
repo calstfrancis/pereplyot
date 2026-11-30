@@ -428,6 +428,11 @@ pub fn saved_progress(hash: &str) -> Option<fond_annot::Progress> {
     LocalMeta::load(hash).progress
 }
 
+/// The page numbers the reader set for this document, if they set any.
+pub fn saved_page_numbers(hash: &str) -> Option<fond_annot::PageLabelOverride> {
+    LocalMeta::load(hash).page_label_override
+}
+
 /// How to route a document's annotations/progress when Pereplyot was launched on another
 /// app's behalf (Kartoteka, or Sputnik) instead of standalone — see `main.rs`'s CLI parsing
 /// and `README.md`'s "Relationship to Kartoteka and Sputnik" section for the full story.

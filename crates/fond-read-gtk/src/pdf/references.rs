@@ -12,12 +12,7 @@ fn plain(s: &str) -> String {
 }
 
 fn label_of(reader: &Rc<RefCell<ReaderState>>, page: u16) -> String {
-    reader
-        .borrow()
-        .page_labels
-        .get(page as usize)
-        .and_then(|l| l.clone())
-        .unwrap_or_else(|| (page + 1).to_string())
+    crate::page_numbers::label(&reader.borrow().page_labels, page as u32 + 1)
 }
 
 fn heading(e: &Entry) -> String {

@@ -59,6 +59,14 @@
 
   <!-- Release entries are added at actual release time, never for dev builds. -->
   <releases>
+    <release version="0.27.0" date="2026-11-30">
+      <description>
+        <p>0.27.0 "True Folio" — every page is named by the number printed on it, with the file's number in
+        brackets where they differ. Pereplyot reads a scan's page numbers off the page for you. The Print
+        window previews every sheet, prints your highlights, and lightens scans with their dark edges
+        cleared.</p>
+      </description>
+    </release>
     <release version="0.26.0" date="2026-11-29">
       <description>
         <p>0.26.0 "Steady Leaf" — the page no longer jumps to its top when a book's page sizes finish loading or

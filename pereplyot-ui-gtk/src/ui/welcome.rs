@@ -10,7 +10,7 @@ use crate::ui::Widgets;
 use std::rc::Rc;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-pub(crate) const RELEASE_NAME: &str = "Steady Leaf";
+pub(crate) const RELEASE_NAME: &str = "True Folio";
 
 /// Show the window if this version has not been seen: the welcome the first time ever, What's
 /// New after an update. Called when the launcher is actually shown.
@@ -117,16 +117,16 @@ pub fn show(parent: &impl IsA<gtk4::Window>, first_run: bool) {
 /// Updated at release time, with `RELEASE_NAME`.
 pub(crate) const NEW: &[(&str, &str)] = &[
     (
-        "The page stays where you put it",
-        "When a book's page sizes finish loading, or you come back to a tab, the view keeps your place within the page instead of snapping to its top.",
+        "One way to name a page",
+        "Pages are named by the number printed on them, with the file's own number in brackets where they differ: \"iv (4)\". Type \"12\" for printed page 12, \"(12)\" for the twelfth page of the file.",
     ),
     (
-        "Printing says what it will print",
-        "The Print window names the pages the way the document numbers them, with the file's own number in brackets, and says how the print dialog will count them.",
+        "Page numbers read off the page",
+        "Click the page counter: Pereplyot reads the number printed on the page and fills it in, and shows what it does to the whole book before you set it.",
     ),
     (
-        "Print scans without the dark background",
-        "A Lighten background slider, with a preview, brings a scan's paper toward white and leaves the ink and layout alone.",
+        "See every sheet before it prints",
+        "The Print window previews each sheet as you change the settings, prints your highlights, and turns a scan's grey paper and dark edges white.",
     ),
 ];
 

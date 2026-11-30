@@ -1,46 +1,32 @@
 //! What a page print job says about its pages, and the clean-up it can apply to a scan.
 
-/// A page named the way the document counts it, then as the file counts it from 1: "iv (4)".
-/// A document that numbers its pages as the file does is just "4".
-pub fn page_name(labels: &[Option<String>], page: u32) -> String {
-    let file = page.to_string();
-    match labels
-        .get(page.wrapping_sub(1) as usize)
-        .and_then(|l| l.as_deref())
-    {
-        Some(label) if !label.is_empty() && label != file => format!("{label} ({file})"),
-        _ => file,
-    }
-}
-
-/// The pages a job will print, for the dialog to say before anything is printed. The print
-/// dialog and its preview count the job's own sheets from 1, so that is said too.
-pub fn summarize(labels: &[Option<String>], pages: &[u32]) -> String {
-    let name = |p: u32| page_name(labels, p);
+/// The pages a job will print, for the dialog to say before anything is printed: a headline
+/// naming them, and, for more than one, a note that the print dialog counts the job's own
+/// pages from 1 — the cause of "it printed the wrong pages".
+pub fn summarize(labels: &[Option<String>], pages: &[u32]) -> (String, Option<String>) {
+    let name = |p: u32| crate::page_numbers::name(labels, p);
     let n = pages.len();
     let contiguous = n > 1 && pages.windows(2).all(|w| w[1] == w[0] + 1);
-    let list = if n == 0 {
-        return "No pages".to_string();
-    } else if n == 1 {
-        name(pages[0])
-    } else if contiguous {
-        format!("{} to {}", name(pages[0]), name(pages[n - 1]))
-    } else if n <= 6 {
-        pages
+    let list = match n {
+        0 => return ("No pages".to_string(), None),
+        1 => return (format!("Page {}", name(pages[0])), None),
+        _ if contiguous => format!("{} to {}", name(pages[0]), name(pages[n - 1])),
+        2..=6 => pages
             .iter()
             .map(|&p| name(p))
             .collect::<Vec<_>>()
-            .join(", ")
-    } else {
-        let head: Vec<String> = pages[..3].iter().map(|&p| name(p)).collect();
-        format!("{} … {}", head.join(", "), name(pages[n - 1]))
+            .join(", "),
+        _ => {
+            let head: Vec<String> = pages[..3].iter().map(|&p| name(p)).collect();
+            format!("{} … {}", head.join(", "), name(pages[n - 1]))
+        }
     };
-    match n {
-        1 => format!("Page {list}"),
-        _ => format!(
-            "Pages {list} · {n} pages. In the print dialog and its preview they are pages 1 to {n}."
-        ),
-    }
+    (
+        format!("{list} — {n} pages"),
+        Some(format!(
+            "The print dialog that follows counts these as pages 1 to {n}; leave its range on All."
+        )),
+    )
 }
 
 const PAPER_PERCENTILE: f64 = 0.9;
@@ -99,50 +85,78 @@ pub fn lighten(rgba: &mut [u8], paper: [f64; 3], strength: f64) {
     }
 }
 
+/// How much darker than the paper a pixel must be to count as the scanner's shadow.
+const EDGE_DARK: f64 = 0.6;
+
+/// Turn the dark band a scanner leaves round a page and down the spine into paper: every pixel
+/// well darker than the paper that joins up with the edge of the image. Words are ringed by
+/// paper, so they are never reached.
+pub fn clear_edges(rgba: &mut [u8], width: usize, paper: [f64; 3]) {
+    let height = (rgba.len() / 4).checked_div(width).unwrap_or(0);
+    if height == 0 {
+        return;
+    }
+    let limit = (paper[0] + paper[1] + paper[2]) * EDGE_DARK;
+    let dark: Vec<bool> = rgba
+        .chunks_exact(4)
+        .map(|p| (p[0] as f64 + p[1] as f64 + p[2] as f64) < limit)
+        .collect();
+    let mut reached = vec![false; dark.len()];
+    let mut stack: Vec<usize> = (0..width)
+        .flat_map(|x| [x, (height - 1) * width + x])
+        .chain((0..height).flat_map(|y| [y * width, y * width + width - 1]))
+        .collect();
+    while let Some(i) = stack.pop() {
+        if reached[i] || !dark[i] {
+            continue;
+        }
+        reached[i] = true;
+        let (x, y) = (i % width, i / width);
+        if x > 0 {
+            stack.push(i - 1);
+        }
+        if x + 1 < width {
+            stack.push(i + 1);
+        }
+        if y > 0 {
+            stack.push(i - width);
+        }
+        if y + 1 < height {
+            stack.push(i + width);
+        }
+    }
+    let tone = paper.map(|c| c.round() as u8);
+    for (px, _) in rgba.chunks_exact_mut(4).zip(&reached).filter(|(_, &r)| r) {
+        px[..3].copy_from_slice(&tone);
+    }
+}
+
+/// Whether a page's paper is dark enough to print grey: what lightening is for.
+pub fn looks_grey(paper: [f64; 3]) -> bool {
+    (paper[0] + paper[1] + paper[2]) / 3.0 < 228.0
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn labels() -> Vec<Option<String>> {
-        vec![
-            Some("i".into()),
-            Some("ii".into()),
-            Some("1".into()),
-            Some("2".into()),
-            None,
-        ]
-    }
-
-    #[test]
-    fn a_page_is_named_both_ways_when_the_numbers_differ() {
-        assert_eq!(page_name(&labels(), 2), "ii (2)");
-        assert_eq!(page_name(&labels(), 3), "1 (3)");
-    }
-
-    #[test]
-    fn a_page_numbered_as_the_file_is_named_once() {
-        assert_eq!(page_name(&[Some("1".into())], 1), "1");
-        assert_eq!(page_name(&labels(), 5), "5");
-        assert_eq!(page_name(&[], 9), "9");
-    }
-
     #[test]
     fn a_run_of_pages_is_named_by_its_ends() {
-        assert_eq!(
-            summarize(&labels(), &[3, 4]),
-            "Pages 1 (3) to 2 (4) · 2 pages. In the print dialog and its preview they are pages 1 to 2."
-        );
-        assert_eq!(summarize(&labels(), &[3]), "Page 1 (3)");
+        let labels: Vec<Option<String>> = ["i", "ii", "1", "2"]
+            .iter()
+            .map(|s| Some(s.to_string()))
+            .collect();
+        let (head, note) = summarize(&labels, &[3, 4]);
+        assert_eq!(head, "1 (3) to 2 (4) — 2 pages");
+        assert!(note.unwrap().contains("pages 1 to 2"));
+        assert_eq!(summarize(&labels, &[3]), ("Page 1 (3)".to_string(), None));
     }
 
     #[test]
     fn a_scattered_list_is_shortened() {
-        let s = summarize(&[], &[1, 3, 5, 7, 9, 11, 13]);
-        assert!(s.starts_with("Pages 1, 3, 5 … 13 · 7 pages"));
-        assert_eq!(
-            summarize(&[], &[2, 4]).split(" · ").next(),
-            Some("Pages 2, 4")
-        );
+        let (head, _) = summarize(&[], &[1, 3, 5, 7, 9, 11, 13]);
+        assert_eq!(head, "1, 3, 5 … 13 — 7 pages");
+        assert_eq!(summarize(&[], &[2, 4]).0, "2, 4 — 2 pages");
     }
 
     #[test]
@@ -173,5 +187,31 @@ mod tests {
         let mut white = [255, 255, 255, 255, 0, 0, 0, 255];
         lighten(&mut white, [255.0; 3], 0.5);
         assert_eq!(white, [255, 255, 255, 255, 0, 0, 0, 255]);
+    }
+
+    #[test]
+    fn dark_edges_become_paper_and_words_stay() {
+        let (w, h) = (8, 6);
+        let mut page = Vec::new();
+        for y in 0..h {
+            for x in 0..w {
+                let v = if x == 0 || y == 0 || x == 7 {
+                    15
+                } else if (x, y) == (4, 3) {
+                    10
+                } else {
+                    190
+                };
+                page.extend_from_slice(&[v, v, v, 255]);
+            }
+        }
+        clear_edges(&mut page, w, [190.0; 3]);
+        let at = |x: usize, y: usize| page[(y * w + x) * 4];
+        assert_eq!(at(0, 0), 190);
+        assert_eq!(at(7, 5), 190);
+        assert_eq!(at(3, 0), 190);
+        assert_eq!(at(4, 3), 10);
+        assert!(looks_grey([190.0; 3]));
+        assert!(!looks_grey([250.0; 3]));
     }
 }

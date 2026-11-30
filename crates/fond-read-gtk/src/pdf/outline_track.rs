@@ -24,6 +24,32 @@ pub(super) fn section_path(entries: &[fond_doc::PdfOutlineEntry], page: u32) -> 
     path
 }
 
+/// The sections containing 1-based `page`, outermost first, each with the file pages it runs
+/// over: from its own page to the page before the next entry at its depth or shallower.
+pub(super) fn sections_around(
+    entries: &[fond_doc::PdfOutlineEntry],
+    page: u32,
+    count: u32,
+) -> Vec<crate::print::Section> {
+    section_path(entries, page)
+        .into_iter()
+        .filter_map(|i| {
+            let first = entries[i].page? as u32;
+            let last = entries[i + 1..]
+                .iter()
+                .find(|e| e.depth <= entries[i].depth && e.page.is_some())
+                .and_then(|e| e.page)
+                .map(|p| (p as u32).saturating_sub(1).max(first))
+                .unwrap_or(count);
+            Some(crate::print::Section {
+                title: entries[i].title.trim().to_string(),
+                first,
+                last: last.min(count),
+            })
+        })
+        .collect()
+}
+
 /// Keep the Contents list and the status bar's breadcrumb on the section being read.
 pub(super) fn install_outline_tracking(
     reader: &Rc<RefCell<ReaderState>>,
@@ -156,6 +182,24 @@ mod tests {
             .map(|&i| outline()[i].title.clone())
             .collect();
         assert_eq!(titles, ["Part I", "Ch. 2"]);
+    }
+
+    #[test]
+    fn sections_run_to_the_next_entry_at_their_level() {
+        let spans: Vec<(String, u32, u32)> = sections_around(&outline(), 20, 100)
+            .into_iter()
+            .map(|s| (s.title, s.first, s.last))
+            .collect();
+        assert_eq!(
+            spans,
+            [
+                ("Part I".to_string(), 10, 59),
+                ("Ch. 1".to_string(), 11, 29),
+                ("Origins".to_string(), 14, 29),
+            ]
+        );
+        let last = sections_around(&outline(), 70, 100);
+        assert_eq!((last[0].first, last[0].last), (60, 100));
     }
 
     #[test]

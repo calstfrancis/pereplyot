@@ -7,6 +7,8 @@ pub(super) struct PageNavParts {
     pub(super) next: gtk4::Button,
     pub(super) page_entry: gtk4::Entry,
     pub(super) page_of_label: gtk4::Label,
+    /// Holds `page_of_label`; opens the page-numbering dialog.
+    pub(super) page_of_button: gtk4::Button,
     pub(super) bookmark_button: gtk4::Button,
     pub(super) nav: gtk4::Box,
 }
@@ -45,6 +47,11 @@ pub(super) fn build_page_nav(
     gtk4::prelude::EntryExt::set_alignment(&page_entry, 0.5);
     let page_of_label = gtk4::Label::new(None);
     page_of_label.add_css_class("dim-label");
+    crate::style::ensure();
+    let page_of_button = gtk4::Button::new();
+    page_of_button.set_child(Some(&page_of_label));
+    page_of_button.add_css_class("flat");
+    page_of_button.add_css_class("page-counter");
     // A lightweight "come back to this" marker, distinct from an annotation — see
     // `ReaderState::bookmarks`. Lives beside page nav (not in the header) since it acts on
     // "the current page", the same thing page nav already shows.
@@ -59,7 +66,7 @@ pub(super) fn build_page_nav(
     let nav = gtk4::Box::new(Orientation::Horizontal, 6);
     nav.append(&prev);
     nav.append(&page_entry);
-    nav.append(&page_of_label);
+    nav.append(&page_of_button);
     nav.append(&next);
     PageNavParts {
         view,
@@ -68,6 +75,7 @@ pub(super) fn build_page_nav(
         next,
         page_entry,
         page_of_label,
+        page_of_button,
         bookmark_button,
         nav,
     }

@@ -199,11 +199,7 @@ fn request(reader: &Rc<RefCell<ReaderState>>, page: u16, region: [f32; 4], at: O
         let card_w = ((x1 - x0) as f64 * 1.3).clamp(CARD_MIN_WIDTH, CARD_MAX_WIDTH);
         let per_pt = card_w * scale / (x1 - x0) as f64;
         let zoom_w = (dw as f64 * per_pt).round() as u32;
-        let label = r
-            .page_labels
-            .get(page as usize)
-            .and_then(|l| l.clone())
-            .unwrap_or_else(|| (page + 1).to_string());
+        let label = crate::page_numbers::label(&r.page_labels, page as u32 + 1);
         (
             RenderKey {
                 page,

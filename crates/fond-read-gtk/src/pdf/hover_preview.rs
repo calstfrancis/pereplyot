@@ -166,12 +166,7 @@ fn resolve(
         let span_h = (span_w * 0.5).min(dh);
         let x0 = (left - 30.0).clamp(0.0, (dw - span_w).max(0.0));
         let y0 = (top - 18.0).clamp(0.0, (dh - span_h).max(0.0));
-        let label = reader
-            .borrow()
-            .page_labels
-            .get(dest.page as usize)
-            .and_then(|l| l.clone())
-            .unwrap_or_else(|| (dest.page + 1).to_string());
+        let label = crate::page_numbers::label(&reader.borrow().page_labels, dest.page as u32 + 1);
         return Some(Target {
             page: dest.page,
             region: [x0, y0, x0 + span_w, y0 + span_h],
@@ -189,12 +184,7 @@ fn resolve(
     let x1 = (b[2] + 14.0).min(edw).max(x0 + 160.0);
     let y0 = (b[1] - 2.0).max(0.0);
     let y1 = (b[3] + 3.0).min(edh);
-    let label = reader
-        .borrow()
-        .page_labels
-        .get(entry.page as usize)
-        .and_then(|l| l.clone())
-        .unwrap_or_else(|| (entry.page + 1).to_string());
+    let label = crate::page_numbers::label(&reader.borrow().page_labels, entry.page as u32 + 1);
     Some(Target {
         page: entry.page,
         region: [x0, y0, x1, y1],

@@ -188,11 +188,7 @@ pub(super) fn auto_notebook(
             return;
         };
         let page = annotation.page.unwrap_or(1);
-        let label = r
-            .page_labels
-            .get((page as usize).saturating_sub(1))
-            .and_then(|l| l.clone())
-            .unwrap_or_else(|| page.to_string());
+        let label = crate::page_numbers::label(&r.page_labels, page);
         (doc, label)
     };
     crate::notebook_ui::auto_add(&doc, &label, annotation, &|m| host.notify(m));
@@ -310,11 +306,7 @@ pub(super) fn open_print(
             .map(|s| s.to_string_lossy().into_owned())
             .unwrap_or_else(|| "Document".to_string());
         let selection = r.last_selection.as_ref().map(|(page, text, _)| {
-            let label = r
-                .page_labels
-                .get(*page as usize)
-                .and_then(|l| l.clone())
-                .unwrap_or_else(|| (page + 1).to_string());
+            let label = crate::page_numbers::label(&r.page_labels, *page as u32 + 1);
             crate::print::Selection {
                 text: text.clone(),
                 locator: Some(format!("p. {label}")),
@@ -325,6 +317,12 @@ pub(super) fn open_print(
             current: r.page as u32 + 1,
             count: r.count as u32,
             labels: r.page_labels.clone(),
+            sections: outline_track::sections_around(
+                &r.outline.borrow(),
+                r.page as u32 + 1,
+                r.count as u32,
+            ),
+            marks: print_marks(&r),
         };
         (title, selection, pages)
     };
@@ -339,6 +337,47 @@ pub(super) fn open_print(
     );
 }
 
+/// The reader's marks as the print dialog draws them: where each sits as a share of its page,
+/// so they land on the paper however the page is scaled. Freestanding notes are icons that mean
+/// nothing on paper, so they stay behind.
+fn print_marks(r: &ReaderState) -> Vec<crate::print::PageMark> {
+    use crate::print::MarkStyle;
+    r.store
+        .sidecar()
+        .annotations
+        .iter()
+        .filter_map(|a| {
+            let page = a.page?;
+            let style = match (shapes::shape_of(a), &a.kind) {
+                (shapes::Shape::Sticky, _) => return None,
+                (shapes::Shape::Area, _) => MarkStyle::Outline,
+                (_, fond_annot::AnnotationKind::Underline) => MarkStyle::Underline,
+                (_, fond_annot::AnnotationKind::Strikeout) => MarkStyle::Strikeout,
+                (_, fond_annot::AnnotationKind::Highlight | fond_annot::AnnotationKind::Note) => {
+                    MarkStyle::Highlight
+                }
+                _ => return None,
+            };
+            let geom = r.geom(page.checked_sub(1)? as u16)?;
+            let rects: Vec<[f64; 4]> = geom
+                .quads_to_display(&shapes::anchor_quads(a))
+                .iter()
+                .map(|q| {
+                    let (x0, y0, x1, y1) = mark_layer::quad_rect(q, geom, 1.0, 1.0);
+                    [x0, y0, x1, y1]
+                })
+                .collect();
+            let [red, green, blue, _] = annotation_rgba(a.color.as_deref());
+            (!rects.is_empty()).then_some(crate::print::PageMark {
+                page,
+                style,
+                rgb: [red, green, blue],
+                rects,
+            })
+        })
+        .collect()
+}
+
 /// The footnote or reference-list entry for this document at the selection's printed page.
 pub(super) fn copy_citation(ctx: &MarkCtx, form: crate::CiteForm) {
     let page = match &ctx.reader.borrow().last_selection {
@@ -347,10 +386,7 @@ pub(super) fn copy_citation(ctx: &MarkCtx, form: crate::CiteForm) {
     };
     let locator = {
         let r = ctx.reader.borrow();
-        r.page_labels
-            .get(page as usize)
-            .and_then(|l| l.clone())
-            .unwrap_or_else(|| (page + 1).to_string())
+        crate::page_numbers::label(&r.page_labels, page as u32 + 1)
     };
     match ctx.host.cite_text(form, &locator) {
         Some(text) => copy_to_clipboard(&ctx.host, &text),
@@ -374,10 +410,7 @@ pub(super) fn copy_selection(ctx: &MarkCtx, with_citation: bool) {
     }
     let locator = {
         let r = ctx.reader.borrow();
-        r.page_labels
-            .get(page as usize)
-            .and_then(|l| l.clone())
-            .unwrap_or_else(|| (page + 1).to_string())
+        crate::page_numbers::label(&r.page_labels, page as u32 + 1)
     };
     let snippet = crate::export::cite_snippet(
         crate::export::preferred_format(),

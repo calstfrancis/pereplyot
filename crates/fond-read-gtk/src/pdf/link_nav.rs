@@ -125,14 +125,16 @@ pub(super) fn install_link_nav(ui: &PdfUi) {
             let r = reader.borrow();
             match r.history.back_target() {
                 Some(p) => {
-                    link_back.set_label(&format!("← Back to p. {}", p + 1));
+                    let name = crate::page_numbers::label(&r.page_labels, p as u32 + 1);
+                    link_back.set_label(&format!("← Back to p. {name}"));
                     link_back.set_visible(true);
                 }
                 None => link_back.set_visible(false),
             }
             match r.history.forward_target() {
                 Some(p) => {
-                    link_forward.set_label(&format!("Forward to p. {} →", p + 1));
+                    let name = crate::page_numbers::label(&r.page_labels, p as u32 + 1);
+                    link_forward.set_label(&format!("Forward to p. {name} →"));
                     link_forward.set_visible(true);
                 }
                 None => link_forward.set_visible(false),

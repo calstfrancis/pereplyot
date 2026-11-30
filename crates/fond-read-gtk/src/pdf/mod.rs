@@ -198,6 +198,12 @@ struct ReaderState {
     /// property of the file. Index `i` (0-based) matches every other page index in this
     /// struct.
     page_labels: Vec<Option<String>>,
+    /// The PDF's own `/PageLabels`, once the scan has read them; `page_labels` shows the reader's
+    /// own numbering instead when they set one.
+    native_labels: Vec<Option<String>>,
+    /// The Contents entries, shared with the sidebar (and replaced there when Reading mode finds
+    /// headings in a PDF without an outline).
+    outline: Rc<RefCell<Vec<fond_doc::PdfOutlineEntry>>>,
     /// Clockwise display rotation in degrees (0/90/180/270) — view-only, single-page mode
     /// only (see `rotate_button`'s wiring): the render pipeline blends annotations in the
     /// PDF's own unrotated coordinate space and only rotates the final pixel buffer for
@@ -459,7 +465,6 @@ fn build_reader(
     let OpenedPdf {
         reader,
         outline_entries,
-        has_native_page_labels,
         start_page,
     } = open_pdf::open_pdf(
         host,
@@ -485,6 +490,7 @@ fn build_reader(
         next,
         page_entry,
         page_of_label,
+        page_of_button,
         bookmark_button,
         nav,
     } = page_nav::build_page_nav(&reader, start_page, title);
@@ -497,7 +503,11 @@ fn build_reader(
         invert_button,
         note_button,
         page_num_button,
-    } = tool_buttons::build_tool_buttons(&nav, &bookmark_button, has_native_page_labels);
+    } = tool_buttons::build_tool_buttons(&nav, &bookmark_button);
+    {
+        let page_num_button = page_num_button.clone();
+        page_of_button.connect_clicked(move |_| page_num_button.emit_clicked());
+    }
 
     let MarkPaletteParts {
         mode_change,
@@ -640,6 +650,7 @@ fn build_reader(
     } = sidebar::build_sidebar(&outline_entries, &reader, host);
     let has_outline = !outline_entries.is_empty();
     let outline_entries = Rc::new(RefCell::new(outline_entries));
+    reader.borrow_mut().outline = outline_entries.clone();
     let outline_for_ui = outline_entries.clone();
     let refresh_outline = outline_track::install_outline_tracking(
         &reader,

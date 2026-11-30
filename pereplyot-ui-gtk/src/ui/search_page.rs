@@ -70,11 +70,17 @@ fn text_row(
     outer.set_margin_bottom(8);
     outer.set_margin_start(10);
     outer.set_margin_end(10);
-    let label = entry
-        .labels
-        .get(unit)
-        .cloned()
-        .unwrap_or_else(|| (unit + 1).to_string());
+    let own = (!entry.chapters)
+        .then(|| crate::reader_host::saved_page_numbers(&entry.hash))
+        .flatten();
+    let label = match own {
+        Some(ov) => fond_read_gtk::page_numbers::override_label(&ov, unit as u32 + 1),
+        None => entry
+            .labels
+            .get(unit)
+            .cloned()
+            .unwrap_or_else(|| (unit + 1).to_string()),
+    };
     let place = if entry.chapters {
         format!("ch. {label}")
     } else {

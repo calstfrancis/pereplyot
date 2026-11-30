@@ -1,4 +1,4 @@
-# Pereplyot v0.26.0 "Steady Leaf"
+# Pereplyot v0.27.0 "True Folio"
 
 Install via Flatpak:
 
@@ -18,9 +18,13 @@ flatpak update io.github.calstfrancis.Pereplyot
 
 ### What's new
 
-A page that stays put, and scans that print clean.
+Page numbers read off the page, and a print preview of every sheet.
 
-**No more jumping.** When a book's page sizes finish loading, or you return to a tab, Pereplyot keeps your place within the page instead of snapping to its top. **Printing says what it will print.** The Print window names pages the way the document numbers them, with the file's own number in brackets, and says how the print dialog will count them. **Scans without the dark background.** A Lighten background slider, with a preview, brings a scan's paper toward white and leaves the ink and layout alone.
+**One way to name a page.** Everywhere in Pereplyot (the status bar, Back and Forward, notes, the print window), a page is named by the number printed on it, with the file's own number in brackets where the two differ: "iv (4)". You type pages the same way: "12" is printed page 12, "(12)" the twelfth page of the file.
+
+**Page numbers set in one click.** Click the page counter and Pereplyot reads the number printed at the head or foot of the page and the pages beside it, then shows what that numbering does to the whole book (front matter as i, ii, iii, and the last page's number) before you set it. It also corrects a PDF that numbers its own pages wrongly.
+
+**Printing you can see.** The Print window previews every sheet as you change its settings, takes page ranges as printed ("12-30, iv"), offers the chapter you are in, and prints your highlights the way a marker pen would. Scans come out clean: grey paper turns white and the scanner's dark edges and spine shadow are cleared. Hold the preview to compare with the page untouched.
 
 ---
 

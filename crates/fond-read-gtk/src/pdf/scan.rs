@@ -9,7 +9,6 @@ pub(super) fn install_scan(ui: &PdfUi) {
         host,
         reader,
         render,
-        page_num_button,
         rebuild_notes,
         continuous_toggle,
         continuous_box,
@@ -34,16 +33,17 @@ pub(super) fn install_scan(ui: &PdfUi) {
                 r.scanned = true;
                 let native = scan.labels.iter().any(|l| l.is_some());
                 if native {
-                    r.page_labels = scan.labels;
+                    let count = r.count;
+                    r.page_labels = crate::page_numbers::resolve(
+                        &scan.labels,
+                        host.page_label_override(),
+                        count,
+                    );
+                    r.native_labels = scan.labels;
                 }
                 (changed, native)
             };
             crate::perf::mark_rss("document scan applied");
-            if native_labels {
-                page_num_button.set_sensitive(false);
-                page_num_button
-                    .set_tooltip_text(Some("This PDF already declares its own page numbers"));
-            }
             render();
             if native_labels {
                 rebuild_notes();

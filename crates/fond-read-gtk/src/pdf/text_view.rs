@@ -74,11 +74,10 @@ pub(super) fn install_text_view(ui: &PdfUi) {
                     let view = crate::reflow::view::ReadingView::new(
                         count,
                         Rc::new(move |page| {
-                            labels_from
-                                .try_borrow()
-                                .ok()
-                                .and_then(|r| r.page_labels.get(page as usize).cloned().flatten())
-                                .unwrap_or_else(|| (page + 1).to_string())
+                            labels_from.try_borrow().ok().map_or_else(
+                                || (page + 1).to_string(),
+                                |r| crate::page_numbers::label(&r.page_labels, page as u32 + 1),
+                            )
                         }),
                     );
                     view_stack.add_named(&view.scroll, Some("text"));
@@ -403,10 +402,7 @@ fn show_page_label_menu(
     rows.set_margin_end(6);
     let label = {
         let r = reader.borrow();
-        r.page_labels
-            .get(page as usize)
-            .and_then(|l| l.clone())
-            .unwrap_or_else(|| (page + 1).to_string())
+        crate::page_numbers::label(&r.page_labels, page as u32 + 1)
     };
     let cite = popover_button(&format!("Copy “p. {label}” citation"), false);
     {

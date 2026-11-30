@@ -226,12 +226,7 @@ pub(super) fn open(ui: &PdfUi) {
         notes.sort_by_key(|a| a.page);
         for a in notes {
             let page = a.page.unwrap_or(1);
-            let label = r
-                .page_labels
-                .get((page as usize).saturating_sub(1))
-                .cloned()
-                .flatten()
-                .unwrap_or_else(|| page.to_string());
+            let label = crate::page_numbers::label(&r.page_labels, page);
             let title = a
                 .snippet
                 .as_deref()
@@ -263,23 +258,20 @@ pub(super) fn open(ui: &PdfUi) {
                 return Vec::new();
             }
             let r = reader.borrow();
-            let by_label = r
-                .page_labels
-                .iter()
-                .position(|l| l.as_deref().is_some_and(|l| l.eq_ignore_ascii_case(q)));
-            let by_number = q
-                .parse::<u32>()
-                .ok()
-                .filter(|n| *n >= 1 && *n as usize <= r.count as usize);
-            if by_label.is_none() && by_number.is_none() {
+            let Some(target) = crate::page_numbers::find(&r.page_labels, r.count as u32, q) else {
                 return Vec::new();
-            }
+            };
+            let name = crate::page_numbers::name(&r.page_labels, target);
             let entry = entry.clone();
             let text = q.to_string();
-            vec![Command::new(format!("Go to page {q}"), "Page", move || {
-                entry.set_text(&text);
-                entry.emit_activate();
-            })]
+            vec![Command::new(
+                format!("Go to page {name}"),
+                "Page",
+                move || {
+                    entry.set_text(&text);
+                    entry.emit_activate();
+                },
+            )]
         })
     };
     commands::show(&ui.reader_window.get(), list, Some(dynamic));

@@ -11,6 +11,7 @@ pub(super) fn install_page_number(ui: &PdfUi) {
         page_of_label,
         bookmark_button,
         page_num_button,
+        rebuild_notes,
         ..
     } = ui.clone();
     {
@@ -31,6 +32,7 @@ pub(super) fn install_page_number(ui: &PdfUi) {
                 &prev,
                 &next,
                 &bookmark_button,
+                &rebuild_notes,
                 &dialog,
             );
         });

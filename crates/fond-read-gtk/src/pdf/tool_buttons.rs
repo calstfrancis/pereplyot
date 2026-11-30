@@ -15,7 +15,6 @@ pub(super) struct ToolButtonsParts {
 pub(super) fn build_tool_buttons(
     nav: &gtk4::Box,
     bookmark_button: &gtk4::Button,
-    has_native_page_labels: bool,
 ) -> ToolButtonsParts {
     let nav = nav.clone();
     let bookmark_button = bookmark_button.clone();
@@ -48,19 +47,9 @@ pub(super) fn build_tool_buttons(
     let note_button = gtk4::Button::with_label("Note…");
     note_button.set_tooltip_text(Some("Add a marginal note on the current page"));
 
-    // Lets the current physical page be anchored to its own printed number when the PDF
-    // declares no `/PageLabels` of its own (common for scanned or older PDFs) — the manual
-    // counterpart to the automatic `/PageLabels` read above. Disabled when the PDF already
-    // has native labels, since those are authoritative and an override on top would be
-    // silently ignored (see the `page_labels` fallback above) — better to say so up front
-    // than let the user set something with no visible effect.
+    // Opens the page-numbering dialog; also reached from the page counter in the status bar.
     let page_num_button = gtk4::Button::with_label("Page #…");
-    if has_native_page_labels {
-        page_num_button.set_sensitive(false);
-        page_num_button.set_tooltip_text(Some("This PDF already declares its own page numbers"));
-    } else {
-        page_num_button.set_tooltip_text(Some("Set the printed page number for this page"));
-    }
+    page_num_button.set_tooltip_text(Some("Set the page numbers printed in this document"));
     ToolButtonsParts {
         zoom_out,
         zoom_in,

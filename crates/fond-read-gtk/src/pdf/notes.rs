@@ -92,12 +92,8 @@ pub(super) fn install_notes_sidebar(
                 heading.set_xalign(0.0);
                 notes_rows.append(&heading);
                 for &page_num in &bookmarks {
-                    let printed = reader
-                        .borrow()
-                        .page_labels
-                        .get((page_num as usize).saturating_sub(1))
-                        .and_then(|l| l.clone());
-                    let page_label = printed.unwrap_or_else(|| page_num.to_string());
+                    let page_label =
+                        crate::page_numbers::label(&reader.borrow().page_labels, page_num);
                     let row = gtk4::Box::new(Orientation::Horizontal, 6);
                     let label = gtk4::Label::new(Some(&format!("p.{page_label}")));
                     label.set_xalign(0.0);
@@ -145,14 +141,7 @@ pub(super) fn install_notes_sidebar(
             let quoted_in = crate::notebook::quoted_in(&crate::notebook::dir(), &doc.hash);
             for (i, annotation) in all.into_iter().enumerate() {
                 let page_num = annotation.page.unwrap_or(1);
-                // Same printed-label lookup the page-number entry itself uses (`page_labels`
-                // is 0-based, `page_num` is the annotation's raw 1-based file page).
-                let printed = reader
-                    .borrow()
-                    .page_labels
-                    .get((page_num as usize).saturating_sub(1))
-                    .and_then(|l| l.clone());
-                let page_label = printed.unwrap_or_else(|| page_num.to_string());
+                let page_label = crate::page_numbers::label(&reader.borrow().page_labels, page_num);
                 let outer = gtk4::Box::new(Orientation::Vertical, 2);
                 outer.set_hexpand(true);
 

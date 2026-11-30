@@ -26,14 +26,14 @@ pub(super) fn install_page_entry(ui: &PdfUi) {
             let text = entry.text();
             let target = {
                 let r = reader.borrow();
-                find_page_by_label(&r.page_labels, &text)
+                find_page_by_label(&r.page_labels, r.count, &text)
             };
             match target {
-                Some(page) if page < reader.borrow().count => {
+                Some(page) => {
                     jump(&reader, page, JumpKind::Page);
                 }
                 _ => {
-                    host.notify("No such page");
+                    host.notify(&format!("No page “{}” in this document", text.trim()));
                     // Revert to the current page's actual label/number rather than leaving
                     // the entry showing whatever unresolvable text was typed.
                     let (page, count) = {

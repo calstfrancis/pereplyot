@@ -42,8 +42,7 @@ pub fn show_annotations_dialog(
     }
 
     // The PDF's own printed page numbers, if any — same resolution `show_pdf_reader` uses
-    // (native `/PageLabels` first, falling back to a manual `page_label_override` on the
-    // entry's note when the PDF declares none), so a "Page N" here always matches what the
+    // (the reader's own `page_label_override` first, then the PDF's `/PageLabels`), so a "Page N" here always matches what the
     // reader itself shows. Best-effort: any failure to open the PDF just leaves this empty,
     // and every row/export falls back to the raw page number as before.
     let page_labels: Vec<Option<String>> = pdf_attachment
@@ -52,12 +51,12 @@ pub fn show_annotations_dialog(
             let bytes = std::fs::read(blob).ok()?;
             let pdfium = crate::pdfium::get().ok()?;
             let native = fond_doc::page_labels(pdfium, &bytes).unwrap_or_default();
-            if native.iter().any(|l| l.is_some()) {
-                return Some(native);
-            }
             let count = fond_doc::page_count(pdfium, &bytes).unwrap_or(0);
-            let override_value = host.page_label_override();
-            Some(override_value.map(|ov| ov.apply(count)).unwrap_or(native))
+            Some(crate::page_numbers::resolve(
+                &native,
+                host.page_label_override(),
+                count,
+            ))
         })
         .unwrap_or_default();
 

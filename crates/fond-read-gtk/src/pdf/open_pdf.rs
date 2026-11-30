@@ -3,7 +3,6 @@ use super::*;
 pub(super) struct OpenedPdf {
     pub(super) reader: Rc<RefCell<ReaderState>>,
     pub(super) outline_entries: Vec<fond_doc::PdfOutlineEntry>,
-    pub(super) has_native_page_labels: bool,
     pub(super) start_page: u16,
 }
 
@@ -73,11 +72,7 @@ pub(super) fn open_pdf(
     // of a scanned or older PDF with no `/PageLabels` dictionary at all.
     // The printed page labels are read by the background scan (see `scan.rs`); until it reports,
     // pages show their file position, or the manual numbering if the reader set one.
-    let has_native_page_labels = false;
-    let page_labels = host
-        .page_label_override()
-        .map(|ov| ov.apply(count))
-        .unwrap_or_else(|| vec![None; count as usize]);
+    let page_labels = crate::page_numbers::resolve(&[], host.page_label_override(), count);
 
     let store = shared_store
         .clone()
@@ -117,6 +112,8 @@ pub(super) fn open_pdf(
         notes_focus: None,
         figure_waiters: Vec::new(),
         page_labels,
+        native_labels: Vec::new(),
+        outline: Default::default(),
         rotation: 0,
         tone: Tone::of(crate::typography::shared().get().theme),
         tick_layer: None,
@@ -141,7 +138,6 @@ pub(super) fn open_pdf(
     Some(OpenedPdf {
         reader,
         outline_entries,
-        has_native_page_labels,
         start_page,
     })
 }

@@ -194,8 +194,10 @@ pub(super) fn adopt_page(ui: &PdfUi, name: &str) {
         (page, marks)
     };
     if marks.is_empty() {
-        ui.host
-            .notify(&format!("{name} has no marks on page {page}"));
+        ui.host.notify(&format!(
+            "{name} has no marks on page {}",
+            crate::page_numbers::name(&ui.reader.borrow().page_labels, page)
+        ));
         return;
     }
     let store = ui.reader.borrow().store.clone();

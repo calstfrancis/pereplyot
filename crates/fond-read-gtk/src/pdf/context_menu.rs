@@ -193,17 +193,10 @@ pub(super) fn show_pdf_context_menu(
 
             let doc = reader.borrow().doc_ref.clone();
             if let Some(doc) = doc {
-                let label = annotation
-                    .page
-                    .and_then(|p| {
-                        reader
-                            .borrow()
-                            .page_labels
-                            .get((p as usize).saturating_sub(1))
-                            .cloned()
-                            .flatten()
-                    })
-                    .unwrap_or_else(|| annotation.page.unwrap_or(0).to_string());
+                let label = crate::page_numbers::label(
+                    &reader.borrow().page_labels,
+                    annotation.page.unwrap_or(0),
+                );
                 rows.append(&popover_separator());
                 let to_notebook = popover_button("Add to notebook", false);
                 {
