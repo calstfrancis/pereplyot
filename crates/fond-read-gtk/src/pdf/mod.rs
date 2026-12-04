@@ -143,6 +143,9 @@ struct ReaderState {
     /// highlighted after the drag ends instead of the selection just vanishing (see
     /// `SELECTION_RGBA`). Cleared once consumed by a note, or replaced by the next selection.
     last_selection: Option<(u16, String, Vec<[f64; 8]>)>,
+    /// The highlight a dragged selection saved as it ended, which the selection popover then
+    /// recolours, restyles, annotates or removes; see `selection::selection_mark`.
+    selection_mark: Option<String>,
     /// Caret browsing (F7), while it is on.
     caret: Option<caret::Caret>,
     /// Every match from the last search (empty if none run yet, or the last search found
@@ -201,6 +204,8 @@ struct ReaderState {
     /// The PDF's own `/PageLabels`, once the scan has read them; `page_labels` shows the reader's
     /// own numbering instead when they set one.
     native_labels: Vec<Option<String>>,
+    /// `native_labels` were read off the numbers printed on the pages, not declared by the PDF.
+    labels_read: bool,
     /// The Contents entries, shared with the sidebar (and replaced there when Reading mode finds
     /// headings in a PDF without an outline).
     outline: Rc<RefCell<Vec<fond_doc::PdfOutlineEntry>>>,

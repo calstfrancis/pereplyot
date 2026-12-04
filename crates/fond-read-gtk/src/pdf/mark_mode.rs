@@ -44,7 +44,7 @@ pub(super) fn install_mark_mode(ui: &PdfUi) {
                 }
             }
             let text = match kind {
-                None => "Drag over text to select it, then choose a colour (or press 1–4)",
+                None => "Drag over text to highlight it, then change its colour (1–4) or style",
                 Some(fond_annot::AnnotationKind::Highlight) => "Drag over text to highlight it",
                 Some(fond_annot::AnnotationKind::Underline) => "Drag over text to underline it",
                 Some(fond_annot::AnnotationKind::Strikeout) => "Drag over text to strike it out",

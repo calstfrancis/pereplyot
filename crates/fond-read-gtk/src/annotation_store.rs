@@ -163,6 +163,39 @@ impl AnnotationStore {
         Ok(true)
     }
 
+    /// As [`AnnotationStore::update`], but while adding `id` is still the last step, the edit
+    /// joins it: a mark's colour or style chosen just after it was made undoes with the mark.
+    pub fn amend(&self, id: &str, edit: impl FnOnce(&mut Annotation)) -> Result<bool, String> {
+        let joins = self.group.borrow().is_none()
+            && matches!(self.state.borrow().undo.last(), Some(Op::Add(a, _)) if a.id == id);
+        if !joins {
+            return self.update(id, edit);
+        }
+        let Some(before) = self.get(id) else {
+            return Ok(false);
+        };
+        let mut after = before.clone();
+        edit(&mut after);
+        if after == before {
+            return Ok(true);
+        }
+        let changes = self.run(&Op::Update {
+            before: Box::new(before),
+            after: Box::new(after.clone()),
+        })?;
+        {
+            let mut s = self.state.borrow_mut();
+            s.redo.clear();
+            if let Some(Op::Add(added, _)) = s.undo.last_mut() {
+                *added = after;
+            }
+        }
+        for change in &changes {
+            self.notify(change);
+        }
+        Ok(true)
+    }
+
     /// Delete the annotation `id`. `Ok(false)` if there is none.
     pub fn remove(&self, id: &str) -> Result<bool, String> {
         let found = {
@@ -629,6 +662,25 @@ mod tests {
         let s = store(&host);
         assert_eq!(s.remove("nope"), Ok(false));
         assert_eq!(s.update("nope", |_| {}), Ok(false));
+    }
+
+    #[test]
+    fn amending_a_mark_just_made_undoes_with_it_and_redoes_amended() {
+        let host = MockHost::new();
+        let s = store(&host);
+        s.add(ann("a", "one")).unwrap();
+        s.amend("a", |a| a.snippet = Some("two".into())).unwrap();
+        assert_eq!(s.get("a").unwrap().snippet.as_deref(), Some("two"));
+        s.undo().unwrap();
+        assert!(ids(&s).is_empty());
+        assert!(!s.can_undo());
+        s.redo().unwrap();
+        assert_eq!(s.get("a").unwrap().snippet.as_deref(), Some("two"));
+        s.add(ann("b", "other")).unwrap();
+        s.amend("a", |a| a.snippet = Some("three".into())).unwrap();
+        s.undo().unwrap();
+        assert_eq!(s.get("a").unwrap().snippet.as_deref(), Some("two"));
+        assert_eq!(ids(&s), vec!["a", "b"]);
     }
 
     #[test]

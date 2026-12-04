@@ -59,6 +59,14 @@
 
   <!-- Release entries are added at actual release time, never for dev builds. -->
   <releases>
+    <release version="0.29.0" date="2026-12-04">
+      <description>
+        <p>0.29.0 "Clear Gutter" — selecting in a two-column PDF stays in its column, even with a running head,
+        a page number or a long word in the gap. A selection is saved as a highlight straight away, the notes
+        list is grouped by page, and a PDF with no page numbering of its own is numbered as its pages are
+        printed.</p>
+      </description>
+    </release>
     <release version="0.28.0" date="2026-12-04">
       <description>
         <p>0.28.0 "White Ground" — the Print window can remove a book's background colours: click a colour on

@@ -691,9 +691,9 @@ run_notebook_case() {
     sleep 1.5
     xdotool mousemove 812 28 click 1
     sleep 1.5
-    xdotool mousemove 470 120 mousedown 1
+    xdotool mousemove 470 157 mousedown 1
     for step in 1 2 3 4 5 6 7 8 9 10 11 12; do
-        xdotool mousemove $((470 + step * 30)) $((120 + step * 10))
+        xdotool mousemove $((470 + step * 30)) $((157 + step * 7))
         sleep 0.15
     done
     sleep 0.5
@@ -711,7 +711,7 @@ run_notebook_case() {
     body="$(cat "$(notebook_file)" 2>/dev/null)"
     check "notebook: the quote is saved in the Typst file with its source, page and words" "$([[ "$body" == *'#pquote('*'page: "1"'*'text: "Pack my box with five dozen liquor jugs."'* ]] && echo 1 || echo 0)" "(file: $(tail -c 300 "$(notebook_file)" 2>/dev/null))"
     check "notebook: what is typed is saved too" "$([[ "$body" == *'My own paragraph.'* ]] && echo 1 || echo 0)"
-    xdotool mousemove 546 120 click 1
+    xdotool mousemove 546 157 click 1
     sleep 1.5
     check "notebook: the + button adds another quote" "$([ "$(grep -c '^#pquote(' "$(notebook_file)")" = 2 ] && echo 1 || echo 0)" "(quotes: $(grep -c '^#pquote(' "$(notebook_file)"))"
     stop_app
@@ -777,10 +777,10 @@ run_connect_case() {
     done
     xdotool mousemove 812 28 click 1
     sleep 1.5
-    xdotool mousemove 790 175 click 1
+    xdotool mousemove 790 212 click 1
     sleep 1.2
     screenshot "$WORK/cn-2.png"
-    xdotool mousemove 790 347 click 1
+    xdotool mousemove 790 384 click 1
     sleep 1.5
     screenshot "$WORK/cn-3.png"
     xdotool type --delay 40 "contradicts"
@@ -796,9 +796,9 @@ except Exception:
     print("")' "$WORK/h/data/pereplyot/connections.json")"
     check "connect: Connect on two annotations, with a note, saves one link" "$([[ "$got" == "1 contradicts True" ]] && echo 1 || echo 0)" "(got '$got')"
     local row
-    row="$(python3 "$HERE/text_bands.py" "$WORK/cn-4.png" --ink-in 745 355 985 395)"
+    row="$(python3 "$HERE/text_bands.py" "$WORK/cn-4.png" --ink-in 745 392 985 432)"
     check "connect: the link shows on the other annotation's card too" "$([ "${row:-0}" -gt 150 ] && echo 1 || echo 0)" "(ink in the second card's link row: $row)"
-    xdotool mousemove 966 173 click 1
+    xdotool mousemove 966 210 click 1
     sleep 1.2
     got="$(python3 -c 'import json,sys
 print(len(json.load(open(sys.argv[1]))["connections"]))' "$WORK/h/data/pereplyot/connections.json" 2>/dev/null)"

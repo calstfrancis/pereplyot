@@ -10,7 +10,7 @@ use crate::ui::Widgets;
 use std::rc::Rc;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-pub(crate) const RELEASE_NAME: &str = "White Ground";
+pub(crate) const RELEASE_NAME: &str = "Clear Gutter";
 
 /// Show the window if this version has not been seen: the welcome the first time ever, What's
 /// New after an update. Called when the launcher is actually shown.
@@ -117,16 +117,16 @@ pub fn show(parent: &impl IsA<gtk4::Window>, first_run: bool) {
 /// Updated at release time, with `RELEASE_NAME`.
 pub(crate) const NEW: &[(&str, &str)] = &[
     (
-        "Print without the coloured background",
-        "In the Print window, switch on \"Remove background colours\" and click a colour on the preview: it prints as white paper, so a book set on blue doesn't empty the toner. Text on it stays black and sharp.",
+        "Two columns stay two columns",
+        "Selecting in a two-column PDF keeps to the column you drag in, even with a running head, a page number or a long word in the gap between them.",
     ),
     (
-        "Pick several, take any back",
-        "Pick as many colours as the page needs. Each is listed with how much of the page it covers, and every pick can be undone with Ctrl+Z.",
+        "A selection is a highlight",
+        "Drag over text and it is saved as a highlight at once. The menu that opens changes its colour or style, adds a note, or removes it.",
     ),
     (
-        "See what you've removed",
-        "The preview shows the page as it will print. \"Show what's removed\" marks the removed colour with a grey check, and holding the sheet shows the page untouched.",
+        "Page numbers as printed",
+        "A PDF with no page numbering of its own is numbered by the numbers printed on its pages, and the notes list is grouped under them.",
     ),
 ];
 

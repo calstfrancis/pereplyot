@@ -119,6 +119,7 @@ fn install_page_drag(
                 };
                 if reader.borrow().draw_kind.is_none() {
                     if select_drag_text(&host, &reader, page, &geom) {
+                        mark_selection(&host, &reader);
                         render();
                         render_continuous_page(&reader, page);
                         let ctx = MarkCtx {

@@ -40,6 +40,7 @@ pub(super) fn install_scan(ui: &PdfUi) {
                         count,
                     );
                     r.native_labels = scan.labels;
+                    r.labels_read = scan.labels_read;
                 }
                 (changed, native)
             };

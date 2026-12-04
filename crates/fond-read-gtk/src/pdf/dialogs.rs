@@ -113,7 +113,7 @@ pub(super) fn show_page_number_dialog(
     rebuild_notes: &Rc<dyn Fn()>,
     reader_window: &crate::reader_host::HostWindow,
 ) {
-    let (page, count, native, shown, guess) = {
+    let (page, count, native, shown, guess, read) = {
         let r = reader.borrow();
         (
             r.page,
@@ -121,6 +121,7 @@ pub(super) fn show_page_number_dialog(
             r.native_labels.clone(),
             crate::page_numbers::label(&r.page_labels, r.page as u32 + 1),
             printed_number_guess(&r, r.page as u32 + 1),
+            r.labels_read,
         )
     };
     let file = page as u32 + 1;
@@ -150,7 +151,11 @@ pub(super) fn show_page_number_dialog(
     let page_ui = adw::PreferencesPage::new();
     let group = adw::PreferencesGroup::new();
     let mut about = format!("You are on page {file} of {count} in the file.");
-    if current.is_none() && has_native {
+    if current.is_none() && has_native && read {
+        about.push_str(&format!(
+            " The numbers printed on the pages make it “{shown}”; numbers you set here replace them."
+        ));
+    } else if current.is_none() && has_native {
         about.push_str(&format!(
             " The PDF numbers it “{shown}”; numbers you set here replace the PDF's."
         ));
@@ -389,6 +394,12 @@ pub(super) fn show_pdf_note_dialog(
     // linger into some later, unrelated note. Its quadpoints (if any) carry over onto the
     // created annotation too, so the note anchors to — and stays visibly marked at — the
     // actual selected text on the page, rather than being a page-only marginal note.
+    let onto = selection_mark(&reader.borrow()).filter(|_| {
+        let r = reader.borrow();
+        r.last_selection
+            .as_ref()
+            .is_some_and(|(p, _, _)| *p == r.page)
+    });
     let (selection_quads, selection_quote) = {
         let mut r = reader.borrow_mut();
         match r.last_selection.take() {
@@ -414,7 +425,6 @@ pub(super) fn show_pdf_note_dialog(
     }
     body.append(&scrolled);
     view.set_content(Some(&body));
-    text_view.grab_focus();
     dialog.set_content(Some(&view));
 
     {
@@ -438,6 +448,17 @@ pub(super) fn show_pdf_note_dialog(
                 return;
             }
 
+            if let Some(id) = &onto {
+                let store = reader.borrow().store.clone();
+                match store.amend(id, |a| a.note = Some(text.clone())) {
+                    Ok(_) => {
+                        host.notify("Note added");
+                        dialog.close();
+                    }
+                    Err(e) => host.notify(&e),
+                }
+                return;
+            }
             let mut annotation = fond_annot::Annotation::drawn(
                 fond_annot::AnnotationKind::Note,
                 current_page,
@@ -466,6 +487,8 @@ pub(super) fn show_pdf_note_dialog(
     }
 
     dialog.present();
+    // After presenting: the selectable quote above would otherwise take the focus.
+    text_view.grab_focus();
 }
 
 /// Where a sticky note goes when nobody chose a spot: down the page's top-right corner, below

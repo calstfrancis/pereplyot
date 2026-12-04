@@ -245,6 +245,55 @@ pub fn guess_offset(samples: &[(u32, Vec<i64>)]) -> Option<i64> {
     }
 }
 
+/// The offset the numbers printed across a document agree on, strictly enough to number every
+/// page by it unasked: two pages at the very least, three once there are three to look at, and
+/// two in three of the pages that print any number at their head or foot (footnote numbers
+/// climbing a page at a time can line up for a while).
+pub fn confident_offset(samples: &[(u32, Vec<i64>)]) -> Option<i64> {
+    let offset = guess_offset(samples)?;
+    let agree = samples
+        .iter()
+        .filter(|(file, numbers)| numbers.contains(&(*file as i64 + offset)))
+        .count();
+    let numbered = samples.iter().filter(|(_, n)| !n.is_empty()).count();
+    let needed = samples.len().clamp(2, 3);
+    (offset != 0 && agree >= needed && 3 * agree >= 2 * numbered).then_some(offset)
+}
+
+/// Labels that number file page `p` as `p + offset`; pages before the one numbered 1 are front
+/// matter, i, ii, iii, as with numbering a reader sets.
+pub fn from_offset(offset: i64, count: u16) -> Vec<Option<String>> {
+    (1..=count as u32)
+        .map(|file| {
+            let n = file as i64 + offset;
+            Some(if n >= 1 { n.to_string() } else { roman(file) })
+        })
+        .collect()
+}
+
+/// How many pages are read for their printed numbers, spread through the document.
+const PRINTED_SAMPLES: u16 = 40;
+
+/// Page labels read off the numbers printed on the pages, for a PDF that declares none.
+pub fn read_printed(doc: &pdfium_render::prelude::PdfDocument<'_>) -> Option<Vec<Option<String>>> {
+    let count = doc.pages().len();
+    let step = count.div_ceil(PRINTED_SAMPLES).max(1);
+    let samples: Vec<(u32, Vec<i64>)> = (0..count)
+        .step_by(step as usize)
+        .filter_map(|index| {
+            let raw = crate::reflow::extract::extract_page(doc, index)?;
+            let height = raw.height.max(1.0);
+            let found = numbers_at_edges(
+                raw.words
+                    .iter()
+                    .map(|w| (w.text.as_str(), w.centre_y() / height)),
+            );
+            Some((index as u32 + 1, found))
+        })
+        .collect();
+    confident_offset(&samples).map(|offset| from_offset(offset, count))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -254,6 +303,51 @@ mod tests {
             .iter()
             .map(|s| Some(s.to_string()))
             .collect()
+    }
+
+    #[test]
+    fn an_offprint_is_numbered_from_the_pages_when_they_agree() {
+        let article: Vec<(u32, Vec<i64>)> = vec![
+            (1, vec![]),
+            (2, vec![348]),
+            (3, vec![349, 2019]),
+            (4, vec![350]),
+        ];
+        assert_eq!(confident_offset(&article), Some(346));
+        let labels = from_offset(346, 4);
+        assert_eq!(label(&labels, 1), "347");
+        assert_eq!(label(&labels, 4), "350");
+    }
+
+    #[test]
+    fn numbers_that_merely_match_the_file_or_barely_agree_change_nothing() {
+        let same: Vec<(u32, Vec<i64>)> = (1..=5).map(|p| (p, vec![p as i64])).collect();
+        assert_eq!(confident_offset(&same), None);
+        let footnotes: Vec<(u32, Vec<i64>)> = vec![
+            (1, vec![1, 2]),
+            (2, vec![3]),
+            (3, vec![4, 5]),
+            (4, vec![6]),
+            (5, vec![12]),
+        ];
+        assert_eq!(confident_offset(&footnotes), None);
+        let two_of_six: Vec<(u32, Vec<i64>)> = vec![
+            (1, vec![11]),
+            (2, vec![12]),
+            (3, vec![7]),
+            (4, vec![40]),
+            (5, vec![2]),
+            (6, vec![90]),
+        ];
+        assert_eq!(confident_offset(&two_of_six), None);
+    }
+
+    #[test]
+    fn pages_before_the_first_number_are_front_matter() {
+        let labels = from_offset(-2, 5);
+        assert_eq!(label(&labels, 1), "i");
+        assert_eq!(label(&labels, 2), "ii");
+        assert_eq!(label(&labels, 3), "1");
     }
 
     #[test]

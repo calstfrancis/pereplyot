@@ -21,7 +21,7 @@ pub(super) struct CanvasParts {
 pub(super) fn build_canvas(reader: &Rc<RefCell<ReaderState>>) -> CanvasParts {
     let reader = reader.clone();
     let hint = gtk4::Label::new(Some(
-        "Drag over text to select it, then choose a colour (or press 1–4)",
+        "Drag over text to highlight it, then change its colour (1–4) or style",
     ));
     hint.add_css_class("dim-label");
     hint.add_css_class("caption");

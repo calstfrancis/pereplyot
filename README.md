@@ -34,7 +34,7 @@ matches.
 
 ## Status
 
-**v0.22.1 "Full Measure"** is the latest release (`CHANGELOG.md` has every release's notes;
+**v0.29.0 "Clear Gutter"** is the latest release (`CHANGELOG.md` has every release's notes;
 `ACADEMIC-READER-PLAN.md` and `READING-TO-WRITING-PLAN.md` are the two plans it follows).
 
 What it does today, in brief:
@@ -50,20 +50,22 @@ What it does today, in brief:
   Ctrl+K palette; caret browsing; print (Ctrl+P) by the page numbers printed in the document, a
   chapter at a time from its Contents, with your highlights, a preview of every sheet, and scanned
   pages lightened and their dark edges cleared on request, and coloured backgrounds picked off the
-  preview to print as white paper; page numbers of your own for a PDF that
-  has none or gets them wrong, read off the page for you. EPUBs get printed page numbers, note
+  preview to print as white paper; for a PDF that declares no page numbers, the numbers printed
+  on its pages, read off them where they agree, or numbers of your own where it gets them wrong.
+  Two-column pages are read, selected and reflowed a column at a time. EPUBs get printed page numbers, note
   popovers and a paginated mode.
   System / Light / Dark, with sepia and dark page tones.
 - **Marking.** Highlight, underline, strike-out, notes and clipped areas in a four-colour reading
   scheme (key idea, evidence, connection, problem), tags, sticky notes, and import of marks from
-  other readers.
+  other readers. Selecting text highlights it, and its menu then recolours, restyles, annotates or
+  removes the mark; the notes list groups every mark under its printed page.
 - **Writing.** A **Notebook** (a Typst page beside the document) takes marks as cited quote blocks,
   keeps connections between them, and exports to Typst, Markdown or LaTeX; an optional Markdown
   notes folder for Obsidian or Logseq; *Open in Zerkalo*.
 - **Keeping it safe.** Plain files keyed by content hash, three-way merged saves, earlier versions
   of every document's notes, and off-machine backup.
 
-**Since 0.22.1 (unreleased; `CHANGELOG.md` has the detail):** the first stage of *from reading to writing*, per
+**Since 0.22.1 (`CHANGELOG.md` has the detail):** the first stage of *from reading to writing*, per
 `READING-TO-WRITING-PLAN.md`.
 
 - **Every document knows what it is.** *Document details…* holds a bibliographic record, filled from the file and,

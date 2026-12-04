@@ -137,11 +137,17 @@ pub(super) fn install_notes_sidebar(
             if all.is_empty() {
                 return;
             }
-            let last = all.len().saturating_sub(1);
+            let mut last_page = None;
             let quoted_in = crate::notebook::quoted_in(&crate::notebook::dir(), &doc.hash);
-            for (i, annotation) in all.into_iter().enumerate() {
+            for annotation in all {
                 let page_num = annotation.page.unwrap_or(1);
                 let page_label = crate::page_numbers::label(&reader.borrow().page_labels, page_num);
+                if last_page == Some(page_num) {
+                    notes_rows.append(&popover_separator());
+                } else {
+                    page_heading(&notes_rows, &reader, page_num, last_page.is_none());
+                    last_page = Some(page_num);
+                }
                 let outer = gtk4::Box::new(Orientation::Vertical, 2);
                 outer.set_hexpand(true);
 
@@ -152,10 +158,8 @@ pub(super) fn install_notes_sidebar(
                     Some("unchecked") => " · check its place",
                     _ => "",
                 };
-                let header_label = gtk4::Label::new(Some(&format!(
-                    "p.{page_label} — {}{state}",
-                    kind_name(&annotation)
-                )));
+                let header_label =
+                    gtk4::Label::new(Some(&format!("{}{state}", kind_name(&annotation))));
                 header_label.set_xalign(0.0);
                 header_label.set_hexpand(true);
                 header_label.add_css_class("dim-label");
@@ -355,9 +359,6 @@ pub(super) fn install_notes_sidebar(
                     .borrow_mut()
                     .insert(annotation.id.clone(), card.clone().upcast());
                 notes_rows.append(&card);
-                if i != last {
-                    notes_rows.append(&popover_separator());
-                }
             }
             if hidden > 0 {
                 let more = gtk4::Button::with_label(&format!(
@@ -451,6 +452,27 @@ struct NotesFilter {
     tag: Option<String>,
 }
 
+/// "Page 347", or "Page iv (4)" where the printed number is not the file's: it heads that
+/// page's cards, and jumps there.
+fn page_heading(rows: &gtk4::Box, reader: &Rc<RefCell<ReaderState>>, page: u32, first: bool) {
+    let name = crate::page_numbers::name(&reader.borrow().page_labels, page);
+    let heading = gtk4::Label::new(Some(&format!("Page {name}")));
+    heading.add_css_class("heading");
+    heading.set_xalign(0.0);
+    heading.set_hexpand(true);
+    heading.set_margin_top(if first { 2 } else { 14 });
+    heading.set_margin_bottom(4);
+    heading.set_tooltip_text(Some("Go to this page"));
+    let line = gtk4::Box::new(Orientation::Horizontal, 0);
+    line.append(&heading);
+    rows.append(&line);
+    let reader = reader.clone();
+    crate::make_jump(&heading, move || {
+        let target = (page.saturating_sub(1)).min(reader.borrow().count.saturating_sub(1) as u32);
+        jump(&reader, target as u16, JumpKind::Annotation);
+    });
+}
+
 fn kind_name(a: &fond_annot::Annotation) -> &'static str {
     use fond_annot::AnnotationKind::*;
     match a.kind {
@@ -497,7 +519,7 @@ fn filter_bar(
             }
         }
     };
-    let page = gtk4::ToggleButton::with_label("This page");
+    let page = gtk4::ToggleButton::with_label("Only this page");
     page.add_css_class("flat");
     page.set_active(filter.borrow().page_only);
     page.set_tooltip_text(Some("Show only the notes on the page you are reading"));

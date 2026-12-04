@@ -50,8 +50,12 @@ pub fn show_annotations_dialog(
         .and_then(|(_, blob)| {
             let bytes = std::fs::read(blob).ok()?;
             let pdfium = crate::pdfium::get().ok()?;
-            let native = fond_doc::page_labels(pdfium, &bytes).unwrap_or_default();
+            let mut native = fond_doc::page_labels(pdfium, &bytes).unwrap_or_default();
             let count = fond_doc::page_count(pdfium, &bytes).unwrap_or(0);
+            if native.iter().all(|l| l.is_none()) {
+                let doc = pdfium.load_pdf_from_byte_slice(&bytes, None).ok()?;
+                native = crate::page_numbers::read_printed(&doc).unwrap_or(native);
+            }
             Some(crate::page_numbers::resolve(
                 &native,
                 host.page_label_override(),

@@ -163,7 +163,7 @@ pub(super) fn marks_for(r: &ReaderState, page: u16, geom: PageGeom) -> Vec<Mark>
         });
     }
     if let Some((sel_page, _, quads)) = &r.last_selection {
-        if *sel_page == page {
+        if *sel_page == page && selection::selection_mark(r).is_none() {
             marks.push(Mark {
                 id: None,
                 kind: fond_doc::MarkupKind::Highlight,

@@ -178,7 +178,159 @@ fn xy_cut_at(words: Vec<Word>, size: f32, out: &mut Vec<Vec<Word>>, depth: u32) 
             return;
         }
     }
+    if let Some(pieces) = rough_column_cut(&words, size) {
+        for piece in pieces {
+            xy_cut_at(piece, size, out, depth + 1);
+        }
+        return;
+    }
     out.push(words);
+}
+
+/// Columns whose gutter a few lines cross: a running head or abstract set too close above
+/// them, a page number centred between them, a long word poking out of one. Rows (words side
+/// by side at one height) that leave a wide gap at the same place mark the gutter; a row with
+/// no wide gap there runs across it and becomes a full-width band of its own, and a row whose
+/// gap is only pushed aside by a long word still splits at that gap.
+fn rough_column_cut(words: &[Word], size: f32) -> Option<Vec<Vec<Word>>> {
+    let x_min = words.iter().map(|w| w.x0).fold(f32::MAX, f32::min);
+    let x_max = words.iter().map(|w| w.x1).fold(f32::MIN, f32::max);
+    let width = x_max - x_min;
+    if !width.is_finite() || !size.is_finite() || size <= 0.0 || width < 10.0 * size {
+        return None;
+    }
+    let min_gap = 0.7 * size;
+    let rows = lines_of(words);
+    let gaps: Vec<Vec<(f32, f32)>> = rows
+        .iter()
+        .map(|row| {
+            row.words
+                .windows(2)
+                .map(|p| (p[0].x1.max(p[0].x0), p[1].x0))
+                .filter(|(a, b)| b - a >= min_gap)
+                .collect()
+        })
+        .collect();
+    // A row is open at x if x falls in one of its wide gaps or well clear of either end.
+    let open_at = |x: f32| {
+        rows.iter()
+            .zip(&gaps)
+            .filter(|(row, g)| {
+                row.x1 + min_gap / 2.0 <= x
+                    || row.x0 - min_gap / 2.0 >= x
+                    || g.iter().any(|&(a, b)| a < x && x < b)
+            })
+            .count()
+    };
+
+    const SAMPLES: usize = 400;
+    let (lo, hi) = (x_min + 0.2 * width, x_max - 0.2 * width);
+    let step = ((size / 4.0).max(0.5)).max((hi - lo) / SAMPLES as f32);
+    let mut best: Option<(usize, f32, f32)> = None;
+    let mut run: Option<(usize, f32)> = None;
+    for i in 0..=SAMPLES + 1 {
+        let x = lo + i as f32 * step;
+        let open = (x <= hi && i <= SAMPLES).then(|| open_at(x));
+        if run.map(|r| Some(r.0)) != Some(open) {
+            if let Some((n, from)) = run {
+                let better = best.map_or(true, |(bn, bf, bt)| {
+                    n > bn || (n == bn && x - from > bt - bf)
+                });
+                if better {
+                    best = Some((n, from, x - step));
+                }
+            }
+            run = open.map(|n| (n, x));
+        }
+        if open.is_none() {
+            break;
+        }
+    }
+    let (open, from, to) = best?;
+    let at = (from + to) / 2.0;
+
+    // The gutter's edges: where the left column's rows end and the right column's begin.
+    let (mut ends, mut starts) = (Vec::new(), Vec::new());
+    for (row, g) in rows.iter().zip(&gaps) {
+        if let Some(&(a, b)) = g.iter().find(|&&(a, b)| a < at && at < b) {
+            ends.push(a);
+            starts.push(b);
+        } else if row.x1 <= at {
+            ends.push(row.x1);
+        } else if row.x0 >= at {
+            starts.push(row.x0);
+        }
+    }
+    let median = |mut v: Vec<f32>| {
+        v.sort_by(f32::total_cmp);
+        v.get(v.len() / 2).copied()
+    };
+    let (gl, gr) = (median(ends)?, median(starts)?);
+    // Where each row splits, if it does: its gap at the gutter, or one pushed a little aside.
+    let split: Vec<Option<f32>> = rows
+        .iter()
+        .zip(&gaps)
+        .map(|(row, g)| {
+            if row.x1 <= at || row.x0 >= at {
+                return Some(at);
+            }
+            let (near_left, near_right) = (row.x0 >= gl - size, row.x1 <= gr + size);
+            if near_left && near_right {
+                return None;
+            }
+            if near_right {
+                return Some(f32::INFINITY);
+            }
+            if near_left {
+                return Some(f32::NEG_INFINITY);
+            }
+            g.iter()
+                .filter(|&&(a, b)| a < gr + size && b > gl - size)
+                .min_by(|p, q| {
+                    let mid = |g: &(f32, f32)| ((g.0 + g.1) / 2.0 - at).abs();
+                    mid(p).total_cmp(&mid(q))
+                })
+                .map(|&(a, b)| (a + b) / 2.0)
+        })
+        .collect();
+    let across = split.iter().filter(|s| s.is_none()).count();
+    if open < 3 || 2 * open < across {
+        return None;
+    }
+
+    let mut pieces: Vec<Vec<Word>> = Vec::new();
+    let (mut left, mut right): (Vec<Word>, Vec<Word>) = (Vec::new(), Vec::new());
+    let mut band: Vec<Word> = Vec::new();
+    for (row, cut) in rows.iter().zip(&split) {
+        match cut {
+            Some(cut) => {
+                if !band.is_empty() {
+                    pieces.push(std::mem::take(&mut band));
+                }
+                for w in &row.words {
+                    if (w.x0 + w.x1) / 2.0 < *cut {
+                        left.push(w.clone());
+                    } else {
+                        right.push(w.clone());
+                    }
+                }
+            }
+            None => {
+                for side in [&mut left, &mut right] {
+                    if !side.is_empty() {
+                        pieces.push(std::mem::take(side));
+                    }
+                }
+                band.extend(row.words.iter().cloned());
+            }
+        }
+    }
+    for side in [band, left, right] {
+        if !side.is_empty() {
+            pieces.push(side);
+        }
+    }
+    (pieces.len() >= 2).then_some(pieces)
 }
 
 /// A page's words as regions in reading order (columns left to right, full-width bands where

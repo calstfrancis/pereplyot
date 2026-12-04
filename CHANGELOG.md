@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.29.0] "Clear Gutter" — 2026-12-04 — Two-column selection, selections saved as highlights
+
+### Fixed
+
+- **Selecting in a two-column PDF stays in its column.** Columns were only recognised when nothing at all
+  crossed the gap between them, so a running head or abstract set close above them, a page number centred
+  between them, or one long word poking into the gap made the whole page read as one column, and three
+  lines dragged in the left column took the three beside them in the right. Lines that run across the gap
+  are now set apart as full-width bands and the columns either side of them are read one after the other
+  (Reading mode reads them in the same order).
+- The note window opened from a selection now puts the cursor in the note, not on the quoted words.
+
+### Changed
+
+- **A selection is a highlight as soon as you make it.** Dragging over text saves it as a highlight in the
+  current colour, listed in the notes straight away under its page. The menu that opens changes its colour
+  (or press 1–4), makes it an underline or strike-out, adds a note to it, or removes it ("Remove highlight");
+  Copy, Look up and Print still work on it. One Ctrl+Z takes the mark away, colour change and all.
+- **Pages are numbered as printed even when the PDF doesn't say.** For a PDF with no page numbering of its
+  own (a journal article that starts on page 347, say), Pereplyot reads the number printed at the head or foot
+  of pages through the document and, where they agree, numbers every page by it, so marks, citations and the
+  page box say "347" rather than "1". Numbers you set yourself still take precedence.
+- **The notes list is grouped by page**, under headings like "Page 347 (1)" that go to that page; a new mark's
+  card is brought into view. The filter that narrows the list to the page you are reading is now labelled
+  "Only this page".
+
 ## [0.28.0] "White Ground" — 2026-12-04 — Print without the coloured backgrounds
 
 ### Added

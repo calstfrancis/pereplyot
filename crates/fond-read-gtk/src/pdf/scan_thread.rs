@@ -10,6 +10,8 @@ use crate::page_geom::PageGeom;
 pub(super) struct Scan {
     pub geoms: Vec<Option<PageGeom>>,
     pub labels: Vec<Option<String>>,
+    /// The labels were read off the numbers printed on the pages, the PDF declaring none.
+    pub labels_read: bool,
 }
 
 type Sink = Rc<dyn Fn(Scan)>;
@@ -67,5 +69,16 @@ fn read(path: &PathBuf) -> Option<Scan> {
             }
         }
     }
-    Some(Scan { geoms, labels })
+    let mut labels_read = false;
+    if labels.iter().all(|l| l.is_none()) {
+        if let Some(printed) = crate::page_numbers::read_printed(&doc) {
+            labels = printed;
+            labels_read = true;
+        }
+    }
+    Some(Scan {
+        geoms,
+        labels,
+        labels_read,
+    })
 }

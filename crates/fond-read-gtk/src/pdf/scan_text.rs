@@ -210,10 +210,13 @@ fn column_order(words: &[Word]) -> Option<Vec<Word>> {
                 })
         })
         .collect();
+    // A word poking out of one column can make the two boxes overlap a little sideways.
     let side_by_side = boxes.iter().enumerate().any(|(i, a)| {
-        boxes[i + 1..]
-            .iter()
-            .any(|b| a[1].max(b[1]) < a[3].min(b[3]) && (a[2] <= b[0] || b[2] <= a[0]))
+        boxes[i + 1..].iter().any(|b| {
+            let across = a[2].min(b[2]) - a[0].max(b[0]);
+            let narrower = (a[2] - a[0]).min(b[2] - b[0]);
+            a[1].max(b[1]) < a[3].min(b[3]) && across < 0.2 * narrower
+        })
     });
     side_by_side.then(|| {
         regions
@@ -484,5 +487,118 @@ mod tests {
         assert_eq!(texts[16], "r0a");
         let single: Vec<Word> = words.iter().filter(|w| w.x0 < 100.0).cloned().collect();
         assert!(column_order(&single).is_none());
+    }
+
+    fn sized(text: &str, x0: f32, x1: f32, y0: f32) -> Word {
+        Word {
+            x1,
+            ..word(text, x0, y0)
+        }
+    }
+
+    // Two columns of 20 lines, 72–296 and 316–540, words 50 wide with a 6-point space;
+    // line pitch 12 with 10-point text, so lines nearly touch, as they do in a real paper.
+    fn columns(first_y: f32) -> Vec<Word> {
+        let mut words = Vec::new();
+        for row in 0..20 {
+            let y = first_y + row as f32 * 12.0;
+            for (side, x) in [("l", 72.0), ("r", 316.0)] {
+                for i in 0..4 {
+                    let x0 = x + i as f32 * 56.0;
+                    words.push(sized(&format!("{side}{row}w{i}"), x0, x0 + 50.0, y));
+                }
+            }
+        }
+        words
+    }
+
+    fn full_line(y: f32, tag: &str) -> Vec<Word> {
+        (0..8)
+            .map(|i| {
+                let x0 = 72.0 + i as f32 * 59.0;
+                sized(&format!("{tag}{i}"), x0, x0 + 53.0, y)
+            })
+            .collect()
+    }
+
+    fn order(words: &[Word]) -> Vec<String> {
+        column_order(words)
+            .expect("two columns")
+            .into_iter()
+            .map(|w| w.text)
+            .collect()
+    }
+
+    fn left_before_right(texts: &[String]) {
+        let last_left = texts.iter().rposition(|t| t.starts_with('l')).unwrap();
+        let first_right = texts.iter().position(|t| t.starts_with('r')).unwrap();
+        assert!(last_left < first_right, "{texts:?}");
+    }
+
+    #[test]
+    fn a_running_head_set_close_above_the_columns_does_not_join_them() {
+        let mut words = full_line(90.0, "h");
+        words.extend(columns(102.0));
+        let texts = order(&words);
+        assert_eq!(texts[0], "h0");
+        left_before_right(&texts);
+    }
+
+    #[test]
+    fn a_page_number_between_the_columns_does_not_join_them() {
+        let mut words = columns(100.0);
+        words.push(sized("12", 296.0, 316.0, 341.0));
+        left_before_right(&order(&words));
+    }
+
+    #[test]
+    fn a_long_word_poking_into_the_gutter_stays_in_its_column() {
+        let mut words = columns(100.0);
+        words.retain(|w| w.text != "l5w3");
+        words.push(sized("l5long", 240.0, 306.0, 160.0));
+        let texts = order(&words);
+        left_before_right(&texts);
+        let long = texts.iter().position(|t| t == "l5long").unwrap();
+        let first_right = texts.iter().position(|t| t.starts_with('r')).unwrap();
+        assert!(long < first_right);
+    }
+
+    #[test]
+    fn an_abstract_right_above_the_columns_comes_first_then_each_column() {
+        let mut words = Vec::new();
+        for row in 0..5 {
+            words.extend(full_line(40.0 + row as f32 * 12.0, &format!("a{row}x")));
+        }
+        words.extend(columns(102.0));
+        let texts = order(&words);
+        assert!(texts[..40].iter().all(|t| t.starts_with('a')));
+        left_before_right(&texts[40..]);
+    }
+
+    #[test]
+    fn a_dragged_selection_in_the_left_column_stays_there() {
+        let mut words = full_line(90.0, "h");
+        words.extend(columns(102.0));
+        let ordered = column_order(&words).unwrap();
+        let (text, lines) = gather(&between(&ordered, (75.0, 107.0), (290.0, 131.0))).unwrap();
+        assert!(!text.contains('r'), "{text}");
+        assert_eq!(lines.len(), 3);
+    }
+
+    #[test]
+    fn justified_single_column_text_is_not_taken_for_columns() {
+        let mut words = Vec::new();
+        for row in 0..30 {
+            let y = 100.0 + row as f32 * 12.0;
+            let mut x = 72.0;
+            let mut i = 0;
+            while x < 530.0 {
+                let len = 20.0 + ((row * 7 + i * 13) % 5) as f32 * 9.0;
+                words.push(sized(&format!("w{row}x{i}"), x, (x + len).min(540.0), y));
+                x += len + 4.0;
+                i += 1;
+            }
+        }
+        assert!(column_order(&words).is_none());
     }
 }

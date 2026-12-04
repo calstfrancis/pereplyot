@@ -236,6 +236,50 @@ pub(super) fn select_drag_text(
     }
 }
 
+/// The highlight the current selection saved, while it still marks exactly that selection.
+pub(super) fn selection_mark(r: &ReaderState) -> Option<String> {
+    let id = r.selection_mark.as_ref()?;
+    let (page, _, quads) = r.last_selection.as_ref()?;
+    let mark = r.store.get(id)?;
+    (mark.page == Some(*page as u32 + 1) && &mark.quadpoints == quads).then(|| id.clone())
+}
+
+/// Save the selection just dragged as a highlight in the current colour, so it is in the notes
+/// straight away; the popover that follows changes or removes it.
+pub(super) fn mark_selection(host: &Rc<dyn ReaderHost>, reader: &Rc<RefCell<ReaderState>>) {
+    let (annotation, store) = {
+        let r = reader.borrow();
+        let Some((page, text, quads)) = r.last_selection.clone() else {
+            return;
+        };
+        let mut annotation = fond_annot::Annotation::drawn(
+            fond_annot::AnnotationKind::Highlight,
+            page as u32 + 1,
+            quads,
+            Some(text),
+            None,
+            Some(r.draw_color.clone()),
+        );
+        add_context(&r, page, &mut annotation);
+        (annotation, r.store.clone())
+    };
+    let id = annotation.id.clone();
+    match store.add(annotation) {
+        Ok(()) => {
+            reader.borrow_mut().selection_mark = Some(id.clone());
+            // Once the list has its card, bring it into view there.
+            let reader = reader.clone();
+            glib::idle_add_local_once(move || {
+                let focus = reader.borrow().notes_focus.clone();
+                if let Some(focus) = focus {
+                    focus(&id);
+                }
+            });
+        }
+        Err(e) => host.notify(&e),
+    }
+}
+
 /// Everything the selection popover and the 1–4 quick-mark keys need to save a mark.
 #[derive(Clone)]
 pub(super) struct MarkCtx {
@@ -250,6 +294,20 @@ pub(super) fn apply_selection_mark(
     kind: fond_annot::AnnotationKind,
     color: &str,
 ) -> bool {
+    let marked = selection_mark(&ctx.reader.borrow());
+    if let Some(id) = marked {
+        let store = ctx.reader.borrow().store.clone();
+        return match store.amend(&id, |a| {
+            a.kind = kind;
+            a.color = Some(color.to_string());
+        }) {
+            Ok(changed) => changed,
+            Err(e) => {
+                ctx.host.notify(&e);
+                false
+            }
+        };
+    }
     let Some((page, text, mut quads)) = ctx.reader.borrow_mut().last_selection.take() else {
         return false;
     };
@@ -475,6 +533,7 @@ pub(super) fn show_selection_popover(
     }
     crate::bind_number_keys(&popover, &swatches);
     rows.append(&colours);
+    let marked = selection_mark(&ctx.reader.borrow());
 
     let action = |label: &str, run: Rc<dyn Fn()>| {
         let button = popover_button(label, false);
@@ -505,6 +564,24 @@ pub(super) fn show_selection_popover(
             "Add note…",
             Rc::new(move || {
                 show_pdf_note_dialog(&ctx.host, &ctx.reader, &ctx.reader_window, None);
+            }),
+        ));
+    }
+    if let Some(id) = marked.clone() {
+        let ctx = ctx.clone();
+        rows.append(&action(
+            "Remove highlight",
+            Rc::new(move || {
+                let store = ctx.reader.borrow().store.clone();
+                if let Err(e) = store.remove(&id) {
+                    ctx.host.notify(&e);
+                    return;
+                }
+                let mut r = ctx.reader.borrow_mut();
+                r.selection_mark = None;
+                r.last_selection = None;
+                drop(r);
+                mark_layer::redraw_all(&ctx.reader);
             }),
         ));
     }
@@ -564,7 +641,19 @@ pub(super) fn show_selection_popover(
     let _ = page;
 
     popover.set_child(Some(&rows));
+    let ctx_for_close = ctx.clone();
     popover.connect_closed(move |p| {
+        // Into the notebook once the mark is settled, not before it is recoloured or removed.
+        // Closing comes before the chosen action runs, so wait for it.
+        if let Some(id) = marked.clone() {
+            let ctx = ctx_for_close.clone();
+            glib::idle_add_local_once(move || {
+                let kept = ctx.reader.borrow().store.get(&id);
+                if let Some(annotation) = kept {
+                    auto_notebook(&ctx.host, &ctx.reader, &annotation);
+                }
+            });
+        }
         p.unparent();
         crate::grab_focus_keeping_scroll(&parent);
     });
