@@ -49,7 +49,8 @@ What it does today, in brief:
   add); hover previews of links and citations; pinned figures; Back/Forward through every jump; a
   Ctrl+K palette; caret browsing; print (Ctrl+P) by the page numbers printed in the document, a
   chapter at a time from its Contents, with your highlights, a preview of every sheet, and scanned
-  pages lightened and their dark edges cleared on request; page numbers of your own for a PDF that
+  pages lightened and their dark edges cleared on request, and coloured backgrounds picked off the
+  preview to print as white paper; page numbers of your own for a PDF that
   has none or gets them wrong, read off the page for you. EPUBs get printed page numbers, note
   popovers and a paginated mode.
   System / Light / Dark, with sepia and dark page tones.

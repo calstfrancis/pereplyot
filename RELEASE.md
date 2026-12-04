@@ -1,4 +1,4 @@
-# Pereplyot v0.27.0 "True Folio"
+# Pereplyot v0.28.0 "White Ground"
 
 Install via Flatpak:
 
@@ -14,17 +14,17 @@ Already installed? Update with:
 flatpak update io.github.calstfrancis.Pereplyot
 ```
 
----
+---### What's new
 
-### What's new
+Print without the coloured backgrounds.
 
-Page numbers read off the page, and a print preview of every sheet.
+**A white page instead of a blue one.** Some books are set on coloured pages, or have tinted boxes and asides. They look good on screen and empty the toner on paper. In the Print window, switch on "Remove background colours" and click a colour on the preview: it prints as white paper. Black text on the colour comes out black on white with its edges smooth, and other colours, like red text or a picture, are left alone. "Similar shades" sets how near a shade must be to go too.
 
-**One way to name a page.** Everywhere in Pereplyot (the status bar, Back and Forward, notes, the print window), a page is named by the number printed on it, with the file's own number in brackets where the two differ: "iv (4)". You type pages the same way: "12" is printed page 12, "(12)" the twelfth page of the file.
+**Pick several, take any back.** Pick as many colours as the page needs. Each is listed with its name, a swatch and how much of the page it covers, and any pick or removal can be undone and redone (Ctrl+Z, Ctrl+Shift+Z).
 
-**Page numbers set in one click.** Click the page counter and Pereplyot reads the number printed at the head or foot of the page and the pages beside it, then shows what that numbering does to the whole book (front matter as i, ii, iii, and the last page's number) before you set it. It also corrects a PDF that numbers its own pages wrongly.
+**See what you've done.** The preview shows the page as it will print. "Show what's removed" marks the removed colour with a grey check, and holding the sheet shows the page untouched. The colours are remembered for that document once you print with them.
 
-**Printing you can see.** The Print window previews every sheet as you change its settings, takes page ranges as printed ("12-30, iv"), offers the chapter you are in, and prints your highlights the way a marker pen would. Scans come out clean: grey paper turns white and the scanner's dark edges and spine shadow are cleared. Hold the preview to compare with the page untouched.
+
 
 ---
 

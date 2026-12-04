@@ -10,7 +10,7 @@ use crate::ui::Widgets;
 use std::rc::Rc;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-pub(crate) const RELEASE_NAME: &str = "True Folio";
+pub(crate) const RELEASE_NAME: &str = "White Ground";
 
 /// Show the window if this version has not been seen: the welcome the first time ever, What's
 /// New after an update. Called when the launcher is actually shown.
@@ -117,16 +117,16 @@ pub fn show(parent: &impl IsA<gtk4::Window>, first_run: bool) {
 /// Updated at release time, with `RELEASE_NAME`.
 pub(crate) const NEW: &[(&str, &str)] = &[
     (
-        "One way to name a page",
-        "Pages are named by the number printed on them, with the file's own number in brackets where they differ: \"iv (4)\". Type \"12\" for printed page 12, \"(12)\" for the twelfth page of the file.",
+        "Print without the coloured background",
+        "In the Print window, switch on \"Remove background colours\" and click a colour on the preview: it prints as white paper, so a book set on blue doesn't empty the toner. Text on it stays black and sharp.",
     ),
     (
-        "Page numbers read off the page",
-        "Click the page counter: Pereplyot reads the number printed on the page and fills it in, and shows what it does to the whole book before you set it.",
+        "Pick several, take any back",
+        "Pick as many colours as the page needs. Each is listed with how much of the page it covers, and every pick can be undone with Ctrl+Z.",
     ),
     (
-        "See every sheet before it prints",
-        "The Print window previews each sheet as you change the settings, prints your highlights, and turns a scan's grey paper and dark edges white.",
+        "See what you've removed",
+        "The preview shows the page as it will print. \"Show what's removed\" marks the removed colour with a grey check, and holding the sheet shows the page untouched.",
     ),
 ];
 

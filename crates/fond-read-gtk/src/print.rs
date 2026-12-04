@@ -80,6 +80,9 @@ pub struct Look {
     pub stamp: bool,
     /// Print the reader's highlights and other marks over the pages.
     pub marks: bool,
+    /// Colours taken out of the pages; kept per document, not with the rest.
+    #[serde(skip)]
+    pub(crate) recolour: crate::print_colours::Recolour,
 }
 
 impl Default for Look {
@@ -99,6 +102,7 @@ impl Default for Look {
             clear_edges: true,
             stamp: false,
             marks: true,
+            recolour: crate::print_colours::Recolour::default(),
         }
     }
 }
@@ -120,6 +124,7 @@ impl Look {
         } else {
             LIGHTEN_DEFAULT
         };
+        self.recolour = self.recolour.clamped();
         self
     }
 
@@ -395,7 +400,7 @@ fn run_pages_job(
             return;
         };
         let mut rgba = clip.rgba;
-        prepare_pixels(&mut rgba, clip.width as usize, &look);
+        let _ = prepare_pixels(&mut rgba, clip.width as usize, &look);
         let Some(surface) = page_surface(rgba, clip.width, clip.height) else {
             return;
         };
@@ -659,7 +664,17 @@ pub fn show(parent: &impl IsA<gtk4::Window>, request: Request) {
     layout_group.add(&stamp_row);
     page.add(&layout_group);
 
+    let toasts = adw::ToastOverlay::new();
+    let colour_rows = crate::print_colours::ColourRows::new(
+        request
+            .pages
+            .as_ref()
+            .map(|p| crate::print_colours::recall(&p.path))
+            .unwrap_or_default(),
+        &toasts,
+    );
     let scan_group = adw::PreferencesGroup::new();
+    scan_group.add(&colour_rows.row);
     let lighten_row = adw::ExpanderRow::new();
     lighten_row.set_title("Lighten scanned pages");
     lighten_row.set_subtitle(LIGHTEN_ABOUT);
@@ -710,6 +725,12 @@ pub fn show(parent: &impl IsA<gtk4::Window>, request: Request) {
     sheet_hint.add_css_class("dim-label");
     sheet_hint.set_wrap(true);
     sheet_hint.set_justify(gtk4::Justification::Center);
+    let show_removed = gtk4::ToggleButton::with_label("Show what’s removed");
+    show_removed.add_css_class("flat");
+    show_removed.set_halign(gtk4::Align::Center);
+    show_removed.set_tooltip_text(Some(
+        "Marks the colour taken out with a grey check. It prints as white paper.",
+    ));
     let pane = gtk4::Box::new(gtk4::Orientation::Vertical, 10);
     pane.set_width_request(320);
     pane.set_margin_top(18);
@@ -719,11 +740,13 @@ pub fn show(parent: &impl IsA<gtk4::Window>, request: Request) {
     pane.append(&sheet_frame);
     pane.append(&sheet_nav);
     pane.append(&sheet_hint);
+    pane.append(&show_removed);
     let pane_rule = gtk4::Separator::new(gtk4::Orientation::Vertical);
     let body = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
     body.append(&pane);
     body.append(&pane_rule);
-    body.append(&page);
+    toasts.set_child(Some(&page));
+    body.append(&toasts);
 
     {
         let l = look.borrow();
@@ -779,6 +802,7 @@ pub fn show(parent: &impl IsA<gtk4::Window>, request: Request) {
         let lighten_scale = lighten_scale.clone();
         let lighten_row = lighten_row.clone();
         let edges_row = edges_row.clone();
+        let colour_rows = colour_rows.clone();
         Rc::new(move || {
             let mut l = look.borrow_mut();
             l.face = Face::ALL[(face_row.selected() as usize).min(Face::ALL.len() - 1)];
@@ -799,6 +823,7 @@ pub fn show(parent: &impl IsA<gtk4::Window>, request: Request) {
             l.lighten_on = Some(lighten_row.enables_expansion());
             l.lighten = lighten_scale.value() / 100.0;
             l.clear_edges = edges_row.is_active();
+            l.recolour = colour_rows.settings();
             let clamped = l.clone().clamped();
             *l = clamped.clone();
             clamped
@@ -824,12 +849,15 @@ pub fn show(parent: &impl IsA<gtk4::Window>, request: Request) {
         let prev_sheet = prev_sheet.clone();
         let next_sheet = next_sheet.clone();
         let lighten_row = lighten_row.clone();
+        let colour_rows = colour_rows.clone();
+        let show_removed = show_removed.clone();
         Rc::new(move || {
             let scope = scope_of();
             let look = collect();
             let mut index = sheet_index.get();
             let mut sheets = 0;
-            let mut hint = "";
+            let mut hint = String::new();
+            show_removed.set_visible(false);
             match (scope, &request.selection, &request.pages) {
                 (Scope::Selection, Some(selection), _) => {
                     let text = unwrap_lines(&selection.text);
@@ -880,6 +908,10 @@ pub fn show(parent: &impl IsA<gtk4::Window>, request: Request) {
                         let held = comparing.get();
                         let shown = Look {
                             lighten_on: Some(look.lighten_on == Some(true) && !held),
+                            recolour: crate::print_colours::Recolour {
+                                on: look.recolour.on && !held,
+                                ..look.recolour.clone()
+                            },
                             ..look.clone()
                         };
                         let marks: Vec<&PageMark> = if look.marks && !held {
@@ -889,7 +921,17 @@ pub fn show(parent: &impl IsA<gtk4::Window>, request: Request) {
                         };
                         let stamp = look.stamp.then(|| name.clone());
                         let mut rgba = image.rgba.clone();
-                        prepare_pixels(&mut rgba, image.width as usize, &shown);
+                        let removed = prepare_pixels(&mut rgba, image.width as usize, &shown);
+                        if let Some(removed) = &removed {
+                            colour_rows.set_coverage(&removed.counts, removed.amount.len());
+                            if show_removed.is_active() {
+                                crate::print_colours::mark_removed(
+                                    &mut rgba,
+                                    image.width as usize,
+                                    removed,
+                                );
+                            }
+                        }
                         let texture = page_surface(rgba, image.width, image.height).and_then(|s| {
                             preview_sheet(|cr, layouts, size| {
                                 draw_page_sheet(
@@ -913,15 +955,31 @@ pub fn show(parent: &impl IsA<gtk4::Window>, request: Request) {
                             LIGHTEN_ABOUT
                         });
                         let page_marks = p.marks.iter().any(|m| m.page == target);
-                        if look.lighten_on == Some(true) || (look.marks && page_marks) {
-                            hint = "Hold the sheet to see the page untouched";
-                        }
+                        let recoloured = look.recolour.active();
+                        show_removed.set_visible(recoloured);
+                        hint = if colour_rows.picking() {
+                            "Click a colour on the sheet to print it as white".to_string()
+                        } else {
+                            let what = match look.recolour.colours.len() {
+                                _ if !recoloured => String::new(),
+                                1 => "One colour prints as white. ".to_string(),
+                                n => format!("{n} colours print as white. "),
+                            };
+                            if recoloured
+                                || look.lighten_on == Some(true)
+                                || (look.marks && page_marks)
+                            {
+                                format!("{what}Hold the sheet to see the page untouched")
+                            } else {
+                                String::new()
+                            }
+                        };
                     }
                 }
                 _ => {}
             }
             sheet_index.set(index);
-            sheet_hint.set_text(hint);
+            sheet_hint.set_text(&hint);
             prev_sheet.set_sensitive(index > 0);
             next_sheet.set_sensitive(index + 1 < sheets);
         })
@@ -995,12 +1053,52 @@ pub fn show(parent: &impl IsA<gtk4::Window>, request: Request) {
                 }
             }
         };
+        let pick_at = {
+            let base = base.clone();
+            let collect = collect.clone();
+            let colour_rows = colour_rows.clone();
+            let sheet_picture = sheet_picture.clone();
+            move |x: f64, y: f64| {
+                let ((paper_w, paper_h), [left, top, aw, ah]) = sheet();
+                let (w, h) = (sheet_picture.width() as f64, sheet_picture.height() as f64);
+                if w <= 0.0 || h <= 0.0 {
+                    return;
+                }
+                let look = collect();
+                let at = (x / w * paper_w - left, y / h * paper_h - top);
+                let colour = base.borrow().as_ref().and_then(|image| {
+                    let (fx, fy) = crate::print_sheet::page_at((aw, ah), image.pt, &look, at)?;
+                    crate::print_colours::sample(&image.rgba, image.width, image.height, fx, fy)
+                });
+                if let Some(colour) = colour {
+                    colour_rows.add(colour);
+                }
+            }
+        };
         let down = held.clone();
-        press.connect_drag_begin(move |_, _, _| down(true));
+        let picking = colour_rows.clone();
+        press.connect_drag_begin(move |_, x, y| {
+            if picking.picking() {
+                pick_at(x, y);
+            } else {
+                down(true);
+            }
+        });
         let up = held.clone();
         press.connect_drag_end(move |_, _, _| up(false));
         press.connect_cancel(move |_, _| held(false));
         sheet_picture.add_controller(press);
+    }
+    {
+        let sheet_picture = sheet_picture.clone();
+        let repaint = paint.clone();
+        colour_rows.pick.connect_toggled(move |pick| {
+            sheet_picture.set_cursor_from_name(pick.is_active().then_some("crosshair"));
+            repaint();
+        });
+        let repaint = paint.clone();
+        show_removed.connect_toggled(move |_| repaint());
+        colour_rows.on_change(redraw.clone());
     }
 
     let print_button = gtk4::Button::with_label("Print…");
@@ -1089,6 +1187,7 @@ pub fn show(parent: &impl IsA<gtk4::Window>, request: Request) {
         let pane = pane.clone();
         let pane_rule = pane_rule.clone();
         let scope_of = scope_of.clone();
+        let colour_rows = colour_rows.clone();
         move || {
             let scope = scope_of();
             let text = scope == Scope::Selection;
@@ -1104,6 +1203,9 @@ pub fn show(parent: &impl IsA<gtk4::Window>, request: Request) {
             stamp_row.set_visible(pages);
             marks_row.set_visible(pages && has_marks);
             scan_group.set_visible(pages);
+            if !pages {
+                colour_rows.pick.set_active(false);
+            }
             pane.set_visible(text || pages);
             pane_rule.set_visible(text || pages);
             update_summary();
@@ -1178,6 +1280,7 @@ pub fn show(parent: &impl IsA<gtk4::Window>, request: Request) {
                 (_, Some(p), _) => {
                     if let Ok(pages) = chosen() {
                         look.save();
+                        crate::print_colours::remember(&p.path, &look.recolour);
                         dialog.close();
                         run_pages_job(&parent, action, &request.title, p, pages, &look);
                     }
@@ -1211,10 +1314,30 @@ pub fn show(parent: &impl IsA<gtk4::Window>, request: Request) {
     let keys = gtk4::EventControllerKey::new();
     {
         let dialog = dialog.clone();
-        keys.connect_key_pressed(move |_, key, _, _| {
-            if key == gtk4::gdk::Key::Escape {
-                dialog.close();
+        let colour_rows = colour_rows.clone();
+        let scope_of = scope_of.clone();
+        keys.connect_key_pressed(move |_, key, _, state| {
+            use gtk4::gdk::{Key, ModifierType};
+            if key == Key::Escape {
+                if colour_rows.picking() {
+                    colour_rows.pick.set_active(false);
+                } else {
+                    dialog.close();
+                }
                 return glib::Propagation::Stop;
+            }
+            let ctrl = state.contains(ModifierType::CONTROL_MASK);
+            let shift = state.contains(ModifierType::SHIFT_MASK);
+            if ctrl && scope_of().prints_pages() {
+                let done = match key.to_lower() {
+                    Key::z if shift => Some(colour_rows.redo()),
+                    Key::z => Some(colour_rows.undo()),
+                    Key::y => Some(colour_rows.redo()),
+                    _ => None,
+                };
+                if done.is_some() {
+                    return glib::Propagation::Stop;
+                }
             }
             glib::Propagation::Proceed
         });

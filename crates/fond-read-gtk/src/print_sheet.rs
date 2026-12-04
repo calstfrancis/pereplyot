@@ -179,18 +179,27 @@ pub(crate) fn draw_text_sheet(
     }
 }
 
-/// Clean up a rendered page (RGBA, `width` pixels wide) the way `look` asks: dark scanner edges
-/// cleared, then the paper lightened toward white.
-pub(crate) fn prepare_pixels(rgba: &mut [u8], width: usize, look: &Look) {
+/// Clean up a rendered page (RGBA, `width` pixels wide) the way `look` asks: picked colours taken
+/// out, dark scanner edges cleared, then the paper lightened toward white. Says what the colours
+/// took, when there were any.
+pub(crate) fn prepare_pixels(
+    rgba: &mut [u8],
+    width: usize,
+    look: &Look,
+) -> Option<crate::print_colours::Removed> {
+    let removed = look
+        .recolour
+        .active()
+        .then(|| crate::print_colours::remove(rgba, width, &look.recolour));
     let strength = look.lighten_strength();
-    if strength <= 0.0 {
-        return;
+    if strength > 0.0 {
+        let paper = crate::print_pages::paper_level(rgba);
+        if look.clear_edges {
+            crate::print_pages::clear_edges(rgba, width, paper);
+        }
+        crate::print_pages::lighten(rgba, paper, strength);
     }
-    let paper = crate::print_pages::paper_level(rgba);
-    if look.clear_edges {
-        crate::print_pages::clear_edges(rgba, width, paper);
-    }
-    crate::print_pages::lighten(rgba, paper, strength);
+    removed
 }
 
 /// A cairo surface holding an RGBA page, for drawing onto a sheet.
@@ -208,6 +217,39 @@ pub(crate) fn page_surface(mut rgba: Vec<u8>, w: u32, h: u32) -> Option<cairo::I
     .ok()
 }
 
+/// Where a page `page_pt` points in size sits on a printable area of `size` points: its top left
+/// corner and its scale.
+fn placement(size: (f64, f64), (pt_w, pt_h): (f64, f64), look: &Look) -> (f64, f64, f64) {
+    let margin = look.margin_mm * PT_PER_MM;
+    let (aw, ah) = (
+        (size.0 - 2.0 * margin).max(36.0),
+        (size.1 - 2.0 * margin).max(36.0),
+    );
+    let fit = match look.fit {
+        Fit::Page => (aw / pt_w).min(ah / pt_h),
+        Fit::Actual => 1.0,
+    };
+    (
+        margin + (aw - pt_w * fit) / 2.0,
+        margin + (ah - pt_h * fit) / 2.0,
+        fit,
+    )
+}
+
+/// The point of the page under `at` (points on the printable area), as fractions of the page;
+/// `None` off the page.
+pub(crate) fn page_at(
+    size: (f64, f64),
+    page_pt: (f64, f64),
+    look: &Look,
+    at: (f64, f64),
+) -> Option<(f64, f64)> {
+    let (x, y, fit) = placement(size, page_pt, look);
+    let fx = (at.0 - x) / (page_pt.0 * fit);
+    let fy = (at.1 - y) / (page_pt.1 * fit);
+    ((0.0..=1.0).contains(&fx) && (0.0..=1.0).contains(&fy)).then_some((fx, fy))
+}
+
 /// A page of the PDF, `page_pt` points in size, fitted on a printable area of `size` points,
 /// with the reader's marks over it and the page's name small at the foot.
 #[allow(clippy::too_many_arguments)]
@@ -222,20 +264,9 @@ pub(crate) fn draw_page_sheet(
     stamp: Option<&str>,
 ) {
     let (pt_w, pt_h) = page_pt;
-    let margin = look.margin_mm * PT_PER_MM;
-    let (aw, ah) = (
-        (size.0 - 2.0 * margin).max(36.0),
-        (size.1 - 2.0 * margin).max(36.0),
-    );
-    let fit = match look.fit {
-        Fit::Page => (aw / pt_w).min(ah / pt_h),
-        Fit::Actual => 1.0,
-    };
+    let (x, y, fit) = placement(size, page_pt, look);
     let _ = cr.save();
-    cr.translate(
-        margin + (aw - pt_w * fit) / 2.0,
-        margin + (ah - pt_h * fit) / 2.0,
-    );
+    cr.translate(x, y);
     cr.scale(fit, fit);
     let _ = cr.save();
     cr.scale(pt_w / page.width() as f64, pt_h / page.height() as f64);
@@ -296,5 +327,23 @@ fn draw_marks(cr: &cairo::Context, (pw, ph): (f64, f64), marks: &[&PageMark]) {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_point_on_the_sheet_finds_its_place_on_the_page() {
+        let look = Look {
+            margin_mm: 0.0,
+            ..Look::default()
+        };
+        let size = (200.0, 400.0);
+        let page = (100.0, 100.0);
+        assert_eq!(page_at(size, page, &look, (100.0, 200.0)), Some((0.5, 0.5)));
+        assert_eq!(page_at(size, page, &look, (0.0, 100.0)), Some((0.0, 0.0)));
+        assert_eq!(page_at(size, page, &look, (100.0, 50.0)), None);
     }
 }

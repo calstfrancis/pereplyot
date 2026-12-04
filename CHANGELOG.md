@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.28.0] "White Ground" — 2026-12-04 — Print without the coloured backgrounds
+
+### Added
+
+- **Remove background colours when printing.** A book set on a blue page, or with tinted boxes and
+  asides, looks fine on screen and empties the toner on paper. In the Print window, switch on "Remove
+  background colours" and click a colour on the preview: it prints as white paper. Pick as many as the
+  page needs. Black text on the colour stays black with its edges smooth, and other colours (red text,
+  pictures) are left alone. "Similar shades" sets how near a shade must be to go too.
+- **You can see what you've removed, and take it back.** Each picked colour is listed with its name,
+  a swatch and how much of the page it covers, and can be removed from the list. Every pick and removal
+  can be undone and redone (Ctrl+Z, Ctrl+Shift+Z, or the arrows), and a note with an Undo button
+  appears after each. The preview shows the page as it will print; "Show what's removed" marks the
+  removed colour with a grey check, and holding the sheet shows the page untouched.
+- The colours are remembered for each document once you print with them, not for every book.
+
 ## [0.27.0] "True Folio" — 2026-11-30 — Page numbers read off the page, and a print preview of every sheet
 
 ### Changed

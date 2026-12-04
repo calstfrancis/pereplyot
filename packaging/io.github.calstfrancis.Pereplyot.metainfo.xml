@@ -59,6 +59,13 @@
 
   <!-- Release entries are added at actual release time, never for dev builds. -->
   <releases>
+    <release version="0.28.0" date="2026-12-04">
+      <description>
+        <p>0.28.0 "White Ground" — the Print window can remove a book's background colours: click a colour on
+        the preview and it prints as white paper, saving toner, while the text on it stays black and sharp.
+        Pick as many colours as you need, undo any of them, and see in the preview what was removed.</p>
+      </description>
+    </release>
     <release version="0.27.0" date="2026-11-30">
       <description>
         <p>0.27.0 "True Folio" — every page is named by the number printed on it, with the file's number in
