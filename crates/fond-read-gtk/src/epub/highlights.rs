@@ -349,23 +349,27 @@ pub(super) fn open_print(
             let notes = print_notes(&reader.borrow());
             let chapter_view = view.clone();
             let system_view = view.clone();
-            crate::print::show(
-                &reader_window.get(),
-                crate::print::Request {
-                    title,
-                    selection,
-                    pages: None,
-                    notes,
-                    chapter: Some(crate::print::Chapter {
-                        make: Rc::new(move |setup, done| {
-                            chapter_as_pdf(&chapter_view, setup, done)
+            let mut request = crate::print::request(title);
+            request.selection = selection;
+            request.notes = notes;
+            request.chapter = Some(crate::print::Chapter {
+                make: Rc::new(move |setup, done| {
+                    chapter_as_pdf(
+                        &chapter_view,
+                        setup,
+                        Box::new(move |path| {
+                            done(path.and_then(|path| {
+                                let count = crate::clip::page_count(&path)?;
+                                Some(crate::print::pdf_pages(&path, 1, count))
+                            }))
                         }),
-                        system: Rc::new(move |parent| {
-                            webkit6::PrintOperation::new(&system_view).run_dialog(Some(parent));
-                        }),
-                    }),
-                },
-            );
+                    )
+                }),
+                system: Rc::new(move |parent| {
+                    webkit6::PrintOperation::new(&system_view).run_dialog(Some(parent));
+                }),
+            });
+            crate::print::show(&reader_window.get(), request);
         },
     );
 }
@@ -394,6 +398,12 @@ fn print_notes(r: &EpubReaderState) -> Vec<crate::print::NoteItem> {
                 quote: a.snippet.clone(),
                 comment: a.note.clone(),
                 rgb: a.color.is_some().then_some([red, green, blue]),
+                role: a
+                    .color
+                    .is_some()
+                    .then(|| crate::palette::reading_index([red, green, blue]))
+                    .flatten()
+                    .map(crate::palette::highlight_label),
                 tags: a.explicit_tags(),
             }
         })
@@ -419,8 +429,8 @@ fn chapter_as_pdf(
     let started = Rc::new(std::cell::Cell::new(false));
     let view = view.clone();
     let setup = setup.clone();
-    crate::print_printers::find(Rc::new(move |found| {
-        use crate::print_printers::Found;
+    fond_print::printers::find(Rc::new(move |found| {
+        use fond_print::printers::Found;
         let printer = match found {
             Found::Printer(p) if p.is_virtual() && p.accepts_pdf() => p,
             Found::Printer(_) => return,

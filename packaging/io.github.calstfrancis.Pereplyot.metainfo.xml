@@ -59,6 +59,12 @@
 
   <!-- Release entries are added at actual release time, never for dev builds. -->
   <releases>
+    <release version="0.30.1" date="2026-12-05">
+      <description>
+        <p>0.30.1 "Plain Stitch" — the Print window is now the Fond suite's shared one. Save as PDF and direct
+        printing keep text as text where nothing needs repainting, and the margin you set is the only margin.</p>
+      </description>
+    </release>
     <release version="0.30.0" date="2026-12-05">
       <description>
         <p>0.30.0 "Folded Quire" — the Print window sends a job straight to the printer chosen in it,

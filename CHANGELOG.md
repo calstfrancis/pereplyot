@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.30.1] "Plain Stitch" — 2026-12-05 — Print keeps text as text, on the suite's shared print window
+
+### Changed
+
+- **The Print window is now the Fond suite's own,** shared with Zerkalo and Sputnik (the `fond-print` crate in fond-core), so printing looks and works the same in each. Nothing is lost from 0.30.0.
+- **Save as PDF and direct printing keep text as text** when nothing needs repainting (no background removal, lightening, black and white for a saved file, trimmed margins, page numbers or marks). The PDF is a fraction of the size, sharp at any zoom, and its text can be selected. Anything that does need pixels is drawn as before.
+- **The margin you set is the only margin.** Before, the printer's own default margins were added on top, so a page set to 0 mm still came out inset.
+- **Two pages to a sheet and booklets on a single sheet of paper** no longer shrink twice.
+
 ## [0.30.0] "Folded Quire" — 2026-12-05 — Print straight to the printer, notes, booklets
 
 ### Added

@@ -10,7 +10,7 @@ use crate::ui::Widgets;
 use std::rc::Rc;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-pub(crate) const RELEASE_NAME: &str = "Folded Quire";
+pub(crate) const RELEASE_NAME: &str = "Plain Stitch";
 
 /// Show the window if this version has not been seen: the welcome the first time ever, What's
 /// New after an update. Called when the launcher is actually shown.
@@ -117,16 +117,16 @@ pub fn show(parent: &impl IsA<gtk4::Window>, first_run: bool) {
 /// Updated at release time, with `RELEASE_NAME`.
 pub(crate) const NEW: &[(&str, &str)] = &[
     (
-        "Print straight to the printer",
-        "Choose the printer, copies, two-sided and black and white in the Print window itself. The system's print dialog is still there, from the arrow beside Print.",
+        "Text stays text",
+        "Save as PDF and printing keep a page's text as text where nothing needs repainting: a smaller file, sharp at any zoom.",
     ),
     (
-        "Print your notes",
-        "“Your notes” prints every mark's words with your comments, under the page each is on.",
+        "One print window for Fond",
+        "The Print window is now shared with Zerkalo and Sputnik, so printing works the same in all three.",
     ),
     (
-        "Booklets and more to a sheet",
-        "Two or four pages to a sheet, or a booklet to fold, shown in the preview as they will print.",
+        "Your margins, exactly",
+        "The margin you set is the only margin; the printer's own are no longer added on top.",
     ),
 ];
 

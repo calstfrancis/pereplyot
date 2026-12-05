@@ -56,14 +56,7 @@ thread_local! {
     static LABELS: RefCell<[Option<String>; 4]> = const { RefCell::new([None, None, None, None]) };
 }
 
-/// A texture laid over a mark, so its colour is not the only thing that tells it apart.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Pattern {
-    SlashUp,
-    SlashDown,
-    Dots,
-    Cross,
-}
+pub use fond_print::Pattern;
 
 thread_local! {
     static PATTERNS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };

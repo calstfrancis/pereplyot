@@ -371,9 +371,6 @@ pub(super) fn open_print(
             }
         });
         let pages = crate::print::Pages {
-            path: r.path.clone(),
-            current: r.page as u32 + 1,
-            count: r.count as u32,
             labels: r.page_labels.clone(),
             sections: outline_track::sections_around(
                 &r.outline.borrow(),
@@ -381,19 +378,15 @@ pub(super) fn open_print(
                 r.count as u32,
             ),
             marks: print_marks(&r),
+            ..crate::print::pdf_pages(&r.path, r.page as u32 + 1, r.count as u32)
         };
         (title, selection, pages, print_notes(&r))
     };
-    crate::print::show(
-        &reader_window.get(),
-        crate::print::Request {
-            title,
-            selection,
-            pages: Some(pages),
-            notes,
-            chapter: None,
-        },
-    );
+    let mut request = crate::print::request(title);
+    request.selection = selection;
+    request.pages = Some(pages);
+    request.notes = notes;
+    crate::print::show(&reader_window.get(), request);
 }
 
 /// The reader's notes as a printed handout lists them: by page, top to bottom.
@@ -425,6 +418,10 @@ fn print_notes(r: &ReaderState) -> Vec<crate::print::NoteItem> {
                 quote: a.snippet.clone(),
                 comment: a.note.clone(),
                 rgb: (!a.quadpoints.is_empty()).then_some([red, green, blue]),
+                role: (!a.quadpoints.is_empty())
+                    .then(|| crate::palette::reading_index([red, green, blue]))
+                    .flatten()
+                    .map(crate::palette::highlight_label),
                 tags: a.explicit_tags(),
             }
         })
@@ -466,6 +463,7 @@ fn print_marks(r: &ReaderState) -> Vec<crate::print::PageMark> {
                 page,
                 style,
                 rgb: [red, green, blue],
+                pattern: crate::palette::pattern_of_rgb([red, green, blue]),
                 rects,
             })
         })
