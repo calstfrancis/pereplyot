@@ -1,4 +1,4 @@
-# Pereplyot v0.29.0 "Clear Gutter"
+# Pereplyot v0.30.0 "Folded Quire"
 
 Install via Flatpak:
 
@@ -18,17 +18,19 @@ flatpak update io.github.calstfrancis.Pereplyot
 
 ### What's new
 
-Two-column selection, and selections saved as highlights.
+A Print window that prints.
 
-**Selecting in two columns stays in its column.** Pereplyot only saw two columns when nothing at all crossed the gap between them. A running head or abstract set close above them, a page number centred between them, or one long word poking into the gap made the page read as a single column. Lines dragged in the left column then took the lines beside them in the right. Lines that run across the gap are now set apart, and the columns either side are read one after the other. Reading mode reads them in the same order.
+**Print straight to the printer.** The Print window now has the printer in it, with copies, one- or two-sided, and black and white, and Print sends the job there. There is no second dialog to get through. The system's print dialog is one click away, from the arrow beside Print (or Ctrl+Shift+P), for anything this window doesn't offer. If no printer can be found, Print opens the system's dialog as it did before. The flatpak now asks for access to CUPS, the system's print service, which printing directly needs.
 
-**A selection is a highlight as soon as you make it.** Dragging over text saves it in the current colour, and it appears in the notes at once. The menu that opens changes that mark: its colour (or press 1–4), underline or strike-out, a note, or "Remove highlight". Copy, Look up and Print still work, and one Ctrl+Z takes the mark away.
+**Print your notes.** Choose "Your notes" under What to print and every mark's words, your comments and tags are set out as a handout, grouped under the printed page each is on, top to bottom. Each one names its colour's meaning, so the handout makes sense in black and white too.
 
-**Pages numbered as printed.** For a PDF with no page numbering of its own, such as a journal article that starts on page 347, Pereplyot reads the numbers printed at the head or foot of its pages. Where they agree, every page is numbered by them, so marks, citations and the page box say "347" rather than "1". Numbers you set yourself still take precedence.
+**Black and white that keeps your highlights apart.** Pages print in greys, and each reading colour keeps the texture it has under "Textures on marks". A mono printer no longer turns four kinds of highlight into one grey.
 
-**Notes grouped by page.** The notes list is grouped under page headings that take you to the page, and a new mark's card is brought into view. The filter that narrows it to the page you are reading is now labelled "Only this page".
+**Two or four pages to a sheet, and booklets.** The preview shows the sheets as they will come out. A booklet puts the pages in folding order and turns on two-sided printing on the short edge: print, fold the stack in half, and it reads in order.
 
----
+**EPUB chapters use the same window.** A chapter is set out as pages on the paper you choose, so it gets the preview, pages per sheet, black and white, background removal and Save as PDF.
+
+**Also in the Print window:** Save as PDF, paper size and orientation (landscape pages print on landscape sheets), "Fit text to paper" to trim white margins, background colours found on the page for you, an Original button to compare with the untouched page, and a layout that works in a narrow window. Every control has a name a screen reader can read.
 
 ### Full changelog
 

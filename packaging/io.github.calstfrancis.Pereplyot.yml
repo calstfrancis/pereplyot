@@ -13,6 +13,9 @@ finish-args:
   # button the person presses; Preferences can hide it. Nothing else here goes online.
   - --share=network
   - --socket=wayland
+  # The Print window lists the printers and sends a job straight to the one chosen, through
+  # CUPS; without this it can only hand jobs to the system's print dialog.
+  - --socket=cups
   - --device=dri
   - --talk-name=org.freedesktop.portal.Desktop
   # "Add to Kartoteka" asks the installed Kartoteka (starting it if needed) to add the open file.

@@ -196,6 +196,65 @@ pub fn sample(rgba: &[u8], width: u32, height: u32, fx: f64, fy: f64) -> Option<
     Some(out)
 }
 
+/// Share of a page a colour must cover to be called the page's background.
+const BACKGROUND_SHARE: f64 = 0.2;
+/// Least share of a page a colour must cover to be offered for removal.
+const SUGGEST_SHARE: f64 = 0.03;
+/// Colours darker than this are print, not background.
+const SUGGEST_LIGHTNESS: f64 = 0.3;
+/// Colours with less spread between their channels than this are greys: paper, which
+/// lightening deals with better, or ink.
+const SUGGEST_CHROMA: u8 = 20;
+
+/// The background colours of an RGBA page worth offering to take out, most of the page first,
+/// with the share of the page each covers: tints, not white paper, greys or print.
+pub fn suggest(rgba: &[u8], most: usize) -> Vec<([u8; 3], f64)> {
+    let total = rgba.len() / 4;
+    if total == 0 {
+        return Vec::new();
+    }
+    let mut buckets = vec![(0u64, [0u64; 3]); 1 << 15];
+    for p in rgba.chunks_exact(4) {
+        let rgb = [p[0], p[1], p[2]];
+        let (hi, lo) = (*rgb.iter().max().unwrap(), *rgb.iter().min().unwrap());
+        let light =
+            (0.2126 * rgb[0] as f64 + 0.7152 * rgb[1] as f64 + 0.0722 * rgb[2] as f64) / 255.0;
+        if is_paper(rgb) || hi - lo < SUGGEST_CHROMA || light < SUGGEST_LIGHTNESS {
+            continue;
+        }
+        let key = (rgb[0] as usize >> 3) << 10 | (rgb[1] as usize >> 3) << 5 | rgb[2] as usize >> 3;
+        let b = &mut buckets[key];
+        b.0 += 1;
+        for (sum, v) in b.1.iter_mut().zip(rgb) {
+            *sum += v as u64;
+        }
+    }
+    let mut filled: Vec<(u64, [u8; 3])> = buckets
+        .into_iter()
+        .filter(|b| b.0 > 0)
+        .map(|(n, sum)| (n, sum.map(|v| (v / n) as u8)))
+        .collect();
+    filled.sort_by_key(|f| std::cmp::Reverse(f.0));
+    let limit = reach(CLOSENESS_DEFAULT).powi(2);
+    let mut found: Vec<(u64, [u8; 3])> = Vec::new();
+    for (n, colour) in filled {
+        match found
+            .iter_mut()
+            .find(|f| distance_sq(&f.1, colour) <= limit)
+        {
+            Some(f) => f.0 += n,
+            None => found.push((n, colour)),
+        }
+    }
+    found.sort_by_key(|f| std::cmp::Reverse(f.0));
+    found
+        .into_iter()
+        .map(|(n, colour)| (colour, n as f64 / total as f64))
+        .filter(|&(_, share)| share >= SUGGEST_SHARE)
+        .take(most)
+        .collect()
+}
+
 /// Whether a colour is already the paper: nothing to take out.
 pub fn is_paper(rgb: [u8; 3]) -> bool {
     rgb.iter().all(|&c| c >= 245)
@@ -426,6 +485,8 @@ pub(crate) struct ColourRows {
     redo_button: gtk4::Button,
     empty: adw::ActionRow,
     rows: RefCell<Vec<adw::ActionRow>>,
+    found: RefCell<Vec<([u8; 3], f64)>>,
+    found_rows: RefCell<Vec<adw::ActionRow>>,
     coverage: RefCell<Option<(Vec<usize>, usize)>>,
     toasts: adw::ToastOverlay,
     last_toast: RefCell<Option<adw::Toast>>,
@@ -446,11 +507,16 @@ impl ColourRows {
         let pick = gtk4::ToggleButton::new();
         pick.set_icon_name("color-select-symbolic");
         pick.set_tooltip_text(Some("Pick a colour (Esc to stop)"));
+        pick.update_property(&[gtk4::accessible::Property::Label(
+            "Pick a colour from the preview",
+        )]);
         pick.set_valign(gtk4::Align::Center);
         let undo_button = gtk4::Button::from_icon_name("edit-undo-symbolic");
         undo_button.set_tooltip_text(Some("Undo (Ctrl+Z)"));
         let redo_button = gtk4::Button::from_icon_name("edit-redo-symbolic");
         redo_button.set_tooltip_text(Some("Redo (Ctrl+Shift+Z)"));
+        undo_button.update_property(&[gtk4::accessible::Property::Label("Undo colour change")]);
+        redo_button.update_property(&[gtk4::accessible::Property::Label("Redo colour change")]);
         for b in [&undo_button, &redo_button] {
             b.add_css_class("flat");
             b.set_valign(gtk4::Align::Center);
@@ -471,6 +537,7 @@ impl ColourRows {
         closeness.set_value_pos(gtk4::PositionType::Right);
         closeness.set_format_value_func(|_, v| format!("{v:.0}%"));
         closeness.set_value(initial.closeness * 100.0);
+        closeness.update_property(&[gtk4::accessible::Property::Label("Similar shades")]);
         closeness_row.add_suffix(&closeness);
         row.add_row(&closeness_row);
 
@@ -491,6 +558,8 @@ impl ColourRows {
             redo_button,
             empty,
             rows: RefCell::new(Vec::new()),
+            found: RefCell::new(Vec::new()),
+            found_rows: RefCell::new(Vec::new()),
             coverage: RefCell::new(None),
             toasts: toasts.clone(),
             last_toast: RefCell::new(None),
@@ -513,6 +582,7 @@ impl ColourRows {
         let weak = Rc::downgrade(&this);
         this.closeness.connect_value_changed(move |_| {
             if let Some(this) = weak.upgrade() {
+                this.show_found();
                 this.notify();
             }
         });
@@ -521,7 +591,7 @@ impl ColourRows {
             let Some(this) = weak.upgrade() else { return };
             if !row.enables_expansion() {
                 this.pick.set_active(false);
-            } else if this.picks.borrow().colours().is_empty() {
+            } else if this.picks.borrow().colours().is_empty() && this.found.borrow().is_empty() {
                 this.pick.set_active(true);
             }
             this.notify();
@@ -655,12 +725,10 @@ impl ColourRows {
                 None => String::new(),
                 Some((0, _)) => " · not on this page".to_string(),
                 Some((n, total)) => {
-                    let pc = n as f64 * 100.0 / total.max(1) as f64;
-                    if pc < 1.0 {
-                        " · under 1% of this page".to_string()
-                    } else {
-                        format!(" · {pc:.0}% of this page")
-                    }
+                    format!(
+                        " · {} of this page",
+                        percent(n as f64 / total.max(1) as f64)
+                    )
                 }
             };
             row.set_subtitle(&format!("{}{note}", hex(colour)));
@@ -683,6 +751,10 @@ impl ColourRows {
             keep.add_css_class("flat");
             keep.set_valign(gtk4::Align::Center);
             keep.set_tooltip_text(Some("Print this colour again"));
+            keep.update_property(&[gtk4::accessible::Property::Label(&format!(
+                "Print {} again",
+                describe(colour).to_lowercase()
+            ))]);
             let weak = Rc::downgrade(self);
             keep.connect_clicked(move |_| {
                 if let Some(this) = weak.upgrade() {
@@ -694,17 +766,97 @@ impl ColourRows {
             rows.push(row);
         }
         *self.rows.borrow_mut() = rows;
-        self.empty.set_visible(colours.is_empty());
         let picks = self.picks.borrow();
         self.undo_button.set_sensitive(picks.can_undo());
         self.redo_button.set_sensitive(picks.can_redo());
         drop(picks);
-        self.row.set_subtitle(&match colours.len() {
-            0 => ABOUT.to_string(),
-            1 => format!("{} prints as white", describe(colours[0])),
-            n => format!("{n} colours print as white"),
-        });
+        self.show_found();
         self.notify();
+    }
+
+    /// The background colours found on the page in the preview, offered for removal.
+    pub fn set_found(self: &Rc<Self>, found: Vec<([u8; 3], f64)>) {
+        if *self.found.borrow() == found {
+            return;
+        }
+        *self.found.borrow_mut() = found;
+        self.show_found();
+    }
+
+    /// The colour the page in the preview is printed on, when it has one.
+    pub fn background(&self) -> Option<[u8; 3]> {
+        self.found
+            .borrow()
+            .first()
+            .filter(|(_, share)| *share >= BACKGROUND_SHARE)
+            .map(|(c, _)| *c)
+    }
+
+    fn show_found(self: &Rc<Self>) {
+        for old in self.found_rows.borrow_mut().drain(..) {
+            self.row.remove(&old);
+        }
+        let closeness = self.closeness.value() / 100.0;
+        let offered: Vec<([u8; 3], f64)> = {
+            let picks = self.picks.borrow();
+            self.found
+                .borrow()
+                .iter()
+                .filter(|(c, _)| picks.covering(*c, closeness).is_none())
+                .copied()
+                .collect()
+        };
+        let mut rows = Vec::with_capacity(offered.len());
+        for &(colour, share) in &offered {
+            let name = describe(colour);
+            let row = adw::ActionRow::new();
+            row.set_title(&name);
+            row.set_subtitle(&format!(
+                "Covers {} of this page · {}",
+                percent(share),
+                hex(colour)
+            ));
+            row.add_prefix(&swatch(colour));
+            let take = gtk4::Button::with_label("Remove");
+            take.set_valign(gtk4::Align::Center);
+            take.set_tooltip_text(Some("Print this colour as white"));
+            take.update_property(&[gtk4::accessible::Property::Label(&format!(
+                "Print {} as white",
+                name.to_lowercase()
+            ))]);
+            let weak = Rc::downgrade(self);
+            take.connect_clicked(move |_| {
+                if let Some(this) = weak.upgrade() {
+                    this.add(colour);
+                }
+            });
+            row.add_suffix(&take);
+            row.set_activatable_widget(Some(&take));
+            self.row.add_row(&row);
+            rows.push(row);
+        }
+        *self.found_rows.borrow_mut() = rows;
+        let colours = self.picks.borrow().colours().to_vec();
+        self.empty
+            .set_visible(colours.is_empty() && offered.is_empty());
+        self.row
+            .set_subtitle(&match (colours.len(), offered.first()) {
+                (0, Some(&(colour, share))) if share >= BACKGROUND_SHARE => format!(
+                    "This page is printed on {}. Remove it to print on white and save toner.",
+                    describe(colour).to_lowercase()
+                ),
+                (0, _) => ABOUT.to_string(),
+                (1, _) => format!("{} prints as white", describe(colours[0])),
+                (n, _) => format!("{n} colours print as white"),
+            });
+    }
+}
+
+fn percent(share: f64) -> String {
+    if share < 0.01 {
+        "under 1%".to_string()
+    } else {
+        format!("{:.0}%", share * 100.0)
     }
 }
 
@@ -893,6 +1045,29 @@ mod tests {
         mark_removed(&mut rgba, 2, &removed);
         assert_eq!(&rgba[0..3], &[196, 196, 196]);
         assert_eq!(&rgba[4..7], &[255, 255, 255]);
+    }
+
+    #[test]
+    fn a_tinted_page_offers_its_tint_and_not_its_print() {
+        let mut pixels = vec![BLUE; 60];
+        pixels.extend(vec![[255, 255, 255]; 20]);
+        pixels.extend(vec![[0, 0, 0]; 15]);
+        pixels.extend(vec![[190, 190, 190]; 4]);
+        pixels.push([250, 230, 150]);
+        let found = suggest(&page(&pixels), 3);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].0, BLUE);
+        assert!((found[0].1 - 0.6).abs() < 1e-9);
+        assert!(suggest(&page(&[[255, 255, 255], [0, 0, 0]]), 3).is_empty());
+    }
+
+    #[test]
+    fn near_shades_are_offered_as_one() {
+        let mut pixels = vec![BLUE; 50];
+        pixels.extend(vec![[126, 166, 226]; 50]);
+        let found = suggest(&page(&pixels), 3);
+        assert_eq!(found.len(), 1);
+        assert!((found[0].1 - 1.0).abs() < 1e-9);
     }
 
     #[test]

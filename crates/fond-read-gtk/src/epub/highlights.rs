@@ -346,20 +346,123 @@ pub(super) fn open_print(
                     locator: Some(locator),
                 })
             });
+            let notes = print_notes(&reader.borrow());
             let chapter_view = view.clone();
+            let system_view = view.clone();
             crate::print::show(
                 &reader_window.get(),
                 crate::print::Request {
                     title,
                     selection,
                     pages: None,
-                    chapter: Some(Rc::new(move |parent| {
-                        webkit6::PrintOperation::new(&chapter_view).run_dialog(Some(parent));
-                    })),
+                    notes,
+                    chapter: Some(crate::print::Chapter {
+                        make: Rc::new(move |setup, done| {
+                            chapter_as_pdf(&chapter_view, setup, done)
+                        }),
+                        system: Rc::new(move |parent| {
+                            webkit6::PrintOperation::new(&system_view).run_dialog(Some(parent));
+                        }),
+                    }),
                 },
             );
         },
     );
+}
+
+/// The book's notes as a printed handout lists them: chapter by chapter, under the printed page
+/// where the book has page numbers.
+fn print_notes(r: &EpubReaderState) -> Vec<crate::print::NoteItem> {
+    let sidecar = r.store.sidecar();
+    let mut all: Vec<(usize, &fond_annot::Annotation)> = sidecar
+        .annotations
+        .iter()
+        .filter_map(|a| {
+            let chapter = a.chapter.as_deref()?;
+            Some((r.spine.iter().position(|p| p == chapter)?, a))
+        })
+        .collect();
+    all.sort_by(|a, b| (a.0, &a.1.created).cmp(&(b.0, &b.1.created)));
+    all.into_iter()
+        .map(|(index, a)| {
+            let [red, green, blue, _] = crate::pdf::annotation_rgba(a.color.as_deref());
+            crate::print::NoteItem {
+                place: match crate::page_label_of(a) {
+                    Some(page) => format!("Chapter {}, page {page}", index + 1),
+                    None => format!("Chapter {}", index + 1),
+                },
+                quote: a.snippet.clone(),
+                comment: a.note.clone(),
+                rgb: a.color.is_some().then_some([red, green, blue]),
+                tags: a.explicit_tags(),
+            }
+        })
+        .collect()
+}
+
+/// Lay the chapter in `view` out as PDF pages on the paper of `setup`, through GTK's print-to-file
+/// printer, with no dialog; `done` gets the file, or `None`.
+fn chapter_as_pdf(
+    view: &webkit6::WebView,
+    setup: &gtk4::PageSetup,
+    done: Box<dyn FnOnce(Option<std::path::PathBuf>)>,
+) {
+    let done = Rc::new(RefCell::new(Some(done)));
+    let finish = {
+        let done = done.clone();
+        move |path: Option<std::path::PathBuf>| {
+            if let Some(done) = done.borrow_mut().take() {
+                done(path);
+            }
+        }
+    };
+    let started = Rc::new(std::cell::Cell::new(false));
+    let view = view.clone();
+    let setup = setup.clone();
+    crate::print_printers::find(Rc::new(move |found| {
+        use crate::print_printers::Found;
+        let printer = match found {
+            Found::Printer(p) if p.is_virtual() && p.accepts_pdf() => p,
+            Found::Printer(_) => return,
+            Found::Done => {
+                if !started.get() {
+                    finish(None);
+                }
+                return;
+            }
+        };
+        if started.replace(true) {
+            return;
+        }
+        let path = crate::print::spool_path();
+        let settings = gtk4::PrintSettings::new();
+        settings.set_printer(&printer.name());
+        settings.set(gtk4::PRINT_SETTINGS_OUTPUT_FILE_FORMAT, Some("pdf"));
+        settings.set(
+            gtk4::PRINT_SETTINGS_OUTPUT_URI,
+            Some(&gio::File::for_path(&path).uri()),
+        );
+        let op = webkit6::PrintOperation::new(&view);
+        op.set_print_settings(&settings);
+        op.set_page_setup(&setup);
+        let failed = Rc::new(std::cell::Cell::new(false));
+        {
+            let failed = failed.clone();
+            let finish = finish.clone();
+            let path = path.clone();
+            op.connect_failed(move |_, _| {
+                failed.set(true);
+                let _ = std::fs::remove_file(&path);
+                finish(None);
+            });
+        }
+        let finish = finish.clone();
+        op.connect_finished(move |_| {
+            let written = std::fs::metadata(&path).is_ok_and(|m| m.len() > 0);
+            finish((written && !failed.get()).then(|| path.clone()));
+        });
+        op.print();
+    }));
 }
 
 #[allow(clippy::too_many_arguments)]

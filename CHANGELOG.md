@@ -1,5 +1,55 @@
 # Changelog
 
+## [0.30.0] "Folded Quire" — 2026-12-05 — Print straight to the printer, notes, booklets
+
+### Added
+
+- **Print straight to the printer.** The Print window now has the printer, copies, one- or
+  two-sided, and black and white in it, and Print sends the job there: no second dialog. The
+  system's print dialog is still there, from the arrow beside Print (Ctrl+Shift+P), for settings
+  this window doesn't have. Where no printer can be found, Print opens the system's dialog as
+  before. The flatpak now asks for access to CUPS, which this needs.
+- **Print your notes.** "Your notes" in What to print sets every mark's words, your comments and
+  tags out as a handout, under the printed page each is on, top to bottom, with the colour's meaning
+  named beside it.
+- **Black and white.** Pages print in greys, and a highlight keeps its meaning through the texture
+  each reading colour has (the same ones as "Textures on marks"), so a mono printer no longer turns
+  four kinds of highlight into one.
+- **Two or four pages per sheet, and booklets,** shown in the preview as they will print. A booklet
+  puts its pages in folding order and sets two-sided printing on the short edge for you.
+- **EPUB chapters use the same Print window.** The chapter is set out as pages on the paper you
+  choose, so it gets the preview, paper, pages per sheet, black and white, background removal and
+  Save as PDF that PDFs have. If it can't be set out, Print falls back to the reader's own dialog.
+- **A narrow Print window** puts the preview above the settings rather than beside them.
+- **Save as PDF.** The Print window can save the sheets it previews straight to a PDF file, with
+  everything you set there (trimmed margins, background removed, your highlights), without going
+  through the system's print dialog. A note confirms it, with a button to open the file.
+- **Paper and orientation in the Print window**, so the preview shows the sheet you will actually
+  get. "Match each page" (the default) prints landscape pages, such as slides and wide tables, on
+  landscape sheets and the rest portrait.
+- **Fit text to paper.** A new Scale choice trims a page's white margins and fits what is printed
+  on it to the paper, so a journal article set small in wide margins prints larger.
+- **Background colours found for you.** When you turn on "Remove background colours", the page's
+  own tints are listed with how much of it they cover, each with a Remove button, and the switch
+  says when a page is printed on a colour. Picking colours off the preview still works, but no
+  longer needs a mouse.
+- **An "Original" button** under the preview shows the page untouched, as holding the sheet does,
+  for keyboard and screen-reader users too.
+- Ctrl+P prints and Ctrl+S saves as PDF from inside the Print window; Page Up and Page Down move
+  between sheets. Long jobs show their progress, and a failed job says why, naming the printer.
+
+### Changed
+
+- The Print window's settings are grouped as What to print, Text, Paper, On each sheet and Clean up
+  the pages. The preview and the settings each take half the window, and the sheet no longer
+  changes size as the notes and buttons under it change.
+- A page printed on a colour is no longer called grey by the "Lighten scanned pages" hint.
+- "Number each sheet" is now "Number each page", since a sheet can carry several. The note that
+  the print dialog numbers a job's pages from 1 now says it is about the system's dialog.
+- Every control in the Print window has a name a screen reader can read (sheet arrows, colour
+  buttons, sliders), the preview describes the sheet it shows, and a page range that can't be
+  printed is marked invalid, not only coloured red.
+
 ## [0.29.0] "Clear Gutter" — 2026-12-04 — Two-column selection, selections saved as highlights
 
 ### Fixed

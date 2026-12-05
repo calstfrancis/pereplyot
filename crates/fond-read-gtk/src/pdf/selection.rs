@@ -356,7 +356,7 @@ pub(super) fn open_print(
     reader: &Rc<RefCell<ReaderState>>,
     reader_window: &crate::reader_host::HostWindow,
 ) {
-    let (title, selection, pages) = {
+    let (title, selection, pages, notes) = {
         let r = reader.borrow();
         let title = r
             .path
@@ -382,7 +382,7 @@ pub(super) fn open_print(
             ),
             marks: print_marks(&r),
         };
-        (title, selection, pages)
+        (title, selection, pages, print_notes(&r))
     };
     crate::print::show(
         &reader_window.get(),
@@ -390,9 +390,45 @@ pub(super) fn open_print(
             title,
             selection,
             pages: Some(pages),
+            notes,
             chapter: None,
         },
     );
+}
+
+/// The reader's notes as a printed handout lists them: by page, top to bottom.
+fn print_notes(r: &ReaderState) -> Vec<crate::print::NoteItem> {
+    let sidecar = r.store.sidecar();
+    let mut all: Vec<&fond_annot::Annotation> = sidecar
+        .annotations
+        .iter()
+        .filter(|a| a.page.is_some())
+        .collect();
+    let top = |a: &fond_annot::Annotation| {
+        a.quadpoints
+            .iter()
+            .map(|q| q[1].max(q[3]).max(q[5]).max(q[7]))
+            .fold(f64::NEG_INFINITY, f64::max)
+    };
+    all.sort_by(|a, b| {
+        a.page
+            .cmp(&b.page)
+            .then(top(b).total_cmp(&top(a)))
+            .then(a.created.cmp(&b.created))
+    });
+    all.into_iter()
+        .map(|a| {
+            let page = a.page.unwrap_or(1);
+            let [red, green, blue, _] = annotation_rgba(a.color.as_deref());
+            crate::print::NoteItem {
+                place: format!("Page {}", crate::page_numbers::name(&r.page_labels, page)),
+                quote: a.snippet.clone(),
+                comment: a.note.clone(),
+                rgb: (!a.quadpoints.is_empty()).then_some([red, green, blue]),
+                tags: a.explicit_tags(),
+            }
+        })
+        .collect()
 }
 
 /// The reader's marks as the print dialog draws them: where each sits as a share of its page,

@@ -59,6 +59,14 @@
 
   <!-- Release entries are added at actual release time, never for dev builds. -->
   <releases>
+    <release version="0.30.0" date="2026-12-05">
+      <description>
+        <p>0.30.0 "Folded Quire" — the Print window sends a job straight to the printer chosen in it,
+        with copies, two-sided and black and white, and keeps the system's print dialog one click away.
+        It prints your notes as a handout, two or four pages to a sheet or as a booklet, and EPUB
+        chapters, and can save any of it as a PDF.</p>
+      </description>
+    </release>
     <release version="0.29.0" date="2026-12-04">
       <description>
         <p>0.29.0 "Clear Gutter" — selecting in a two-column PDF stays in its column, even with a running head,

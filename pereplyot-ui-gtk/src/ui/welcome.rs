@@ -10,7 +10,7 @@ use crate::ui::Widgets;
 use std::rc::Rc;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-pub(crate) const RELEASE_NAME: &str = "Clear Gutter";
+pub(crate) const RELEASE_NAME: &str = "Folded Quire";
 
 /// Show the window if this version has not been seen: the welcome the first time ever, What's
 /// New after an update. Called when the launcher is actually shown.
@@ -117,16 +117,16 @@ pub fn show(parent: &impl IsA<gtk4::Window>, first_run: bool) {
 /// Updated at release time, with `RELEASE_NAME`.
 pub(crate) const NEW: &[(&str, &str)] = &[
     (
-        "Two columns stay two columns",
-        "Selecting in a two-column PDF keeps to the column you drag in, even with a running head, a page number or a long word in the gap between them.",
+        "Print straight to the printer",
+        "Choose the printer, copies, two-sided and black and white in the Print window itself. The system's print dialog is still there, from the arrow beside Print.",
     ),
     (
-        "A selection is a highlight",
-        "Drag over text and it is saved as a highlight at once. The menu that opens changes its colour or style, adds a note, or removes it.",
+        "Print your notes",
+        "“Your notes” prints every mark's words with your comments, under the page each is on.",
     ),
     (
-        "Page numbers as printed",
-        "A PDF with no page numbering of its own is numbered by the numbers printed on its pages, and the notes list is grouped under them.",
+        "Booklets and more to a sheet",
+        "Two or four pages to a sheet, or a booklet to fold, shown in the preview as they will print.",
     ),
 ];
 

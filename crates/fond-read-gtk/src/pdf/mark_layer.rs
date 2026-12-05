@@ -91,7 +91,7 @@ pub(super) fn build_mark_layer(
                         ]) {
                             for quad in &mark.quads {
                                 let rect = band(mark.kind, quad_rect(quad, geom, uw, uh));
-                                hatch(cr, rotate_rect(rect, rotation, uw, uh), pattern);
+                                hatch(cr, rotate_rect(rect, rotation, uw, uh), pattern, 5.0);
                             }
                         }
                     }
@@ -302,19 +302,20 @@ fn rotate_rect(
     (ax.min(bx), ay.min(by), ax.max(bx), ay.max(by))
 }
 
-/// Lines or dots over `rect`, so a mark's colour is not the only thing that identifies it.
-fn hatch(
+/// Lines or dots `step` apart over `rect`, so a mark's colour is not the only thing that
+/// identifies it.
+pub(crate) fn hatch(
     cr: &gtk4::cairo::Context,
     (x0, y0, x1, y1): (f64, f64, f64, f64),
     pattern: crate::palette::Pattern,
+    step: f64,
 ) {
     use crate::palette::Pattern::*;
     let _ = cr.save();
     cr.rectangle(x0, y0, x1 - x0, y1 - y0);
     cr.clip();
     cr.set_source_rgba(0.0, 0.0, 0.0, 0.3);
-    cr.set_line_width(1.0);
-    let step = 5.0;
+    cr.set_line_width(step / 5.0);
     let h = y1 - y0;
     let slash = |cr: &gtk4::cairo::Context, up: bool| {
         let mut x = x0 - h;
@@ -342,7 +343,7 @@ fn hatch(
             while y < y1 {
                 let mut x = x0 + step / 2.0;
                 while x < x1 {
-                    cr.arc(x, y, 0.9, 0.0, std::f64::consts::TAU);
+                    cr.arc(x, y, step * 0.18, 0.0, std::f64::consts::TAU);
                     let _ = cr.fill();
                     x += step;
                 }

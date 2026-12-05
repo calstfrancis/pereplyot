@@ -87,6 +87,20 @@ fn hex_rgb(hex: &str) -> Option<[i32; 3]> {
     Some([v(0)?, v(2)?, v(4)?])
 }
 
+/// Which of the four reading colours `rgb` is (its index in [`HIGHLIGHT_COLORS`]), if any.
+pub fn reading_index(rgb: [u8; 3]) -> Option<usize> {
+    HIGHLIGHT_COLORS
+        .iter()
+        .enumerate()
+        .filter_map(|(i, c)| {
+            let t = hex_rgb(c.hex)?;
+            let d: i32 = (0..3).map(|k| (t[k] - rgb[k] as i32).abs()).sum();
+            (d < 45).then_some((d, i))
+        })
+        .min_by_key(|(d, _)| *d)
+        .map(|(_, i)| i)
+}
+
 /// The texture of the reading colour nearest `rgb` (one per meaning), if it is one of the four.
 pub fn pattern_of_rgb(rgb: [u8; 3]) -> Option<Pattern> {
     const PATTERNS: [Pattern; 4] = [
@@ -95,16 +109,7 @@ pub fn pattern_of_rgb(rgb: [u8; 3]) -> Option<Pattern> {
         Pattern::Dots,
         Pattern::Cross,
     ];
-    HIGHLIGHT_COLORS
-        .iter()
-        .enumerate()
-        .filter_map(|(i, c)| {
-            let t = hex_rgb(c.hex)?;
-            let d: i32 = (0..3).map(|k| (t[k] - rgb[k] as i32).abs()).sum();
-            (d < 45).then_some((d, PATTERNS[i]))
-        })
-        .min_by_key(|(d, _)| *d)
-        .map(|(_, p)| p)
+    reading_index(rgb).map(|i| PATTERNS[i])
 }
 
 /// The same texture as a CSS `background-image`, for the EPUB reader.

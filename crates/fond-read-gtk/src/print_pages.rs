@@ -1,8 +1,8 @@
 //! What a page print job says about its pages, and the clean-up it can apply to a scan.
 
 /// The pages a job will print, for the dialog to say before anything is printed: a headline
-/// naming them, and, for more than one, a note that the print dialog counts the job's own
-/// pages from 1 — the cause of "it printed the wrong pages".
+/// naming them, and, for more than one, a note that the system's print dialog counts the job's
+/// own pages from 1 — the cause of "it printed the wrong pages".
 pub fn summarize(labels: &[Option<String>], pages: &[u32]) -> (String, Option<String>) {
     let name = |p: u32| crate::page_numbers::name(labels, p);
     let n = pages.len();
@@ -24,7 +24,8 @@ pub fn summarize(labels: &[Option<String>], pages: &[u32]) -> (String, Option<St
     (
         format!("{list} — {n} pages"),
         Some(format!(
-            "The print dialog that follows counts these as pages 1 to {n}; leave its range on All."
+            "If you print through the system's dialog, it counts these as pages 1 to {n}: leave \
+             its range on All."
         )),
     )
 }

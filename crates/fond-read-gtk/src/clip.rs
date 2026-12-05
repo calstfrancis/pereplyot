@@ -110,6 +110,13 @@ pub fn save_png(clip: &Clip, out: &Path) -> Result<(), String> {
     texture.save_to_png(out).map_err(|e| e.to_string())
 }
 
+/// How many pages the PDF at `path` has.
+pub fn page_count(path: &Path) -> Option<u32> {
+    let pdfium = crate::pdfium::get().ok()?;
+    let doc = pdfium.load_pdf_from_file(path, None).ok()?;
+    Some(doc.pages().len() as u32)
+}
+
 /// Page `page` (1-based) of the PDF at `path`, whole, at `per_pt` pixels per point, with its
 /// on-screen size in points. Blocking: call it off the main thread where it can be.
 pub fn render_page(path: &Path, page: u32, per_pt: f64) -> Option<(Clip, f64, f64)> {

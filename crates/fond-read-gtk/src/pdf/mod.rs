@@ -31,7 +31,7 @@ mod hover_preview;
 mod interop_ui;
 mod keys;
 mod mark_edit;
-mod mark_layer;
+pub(crate) mod mark_layer;
 mod open_pdf;
 mod scan_text;
 mod scrollbar_ticks;
