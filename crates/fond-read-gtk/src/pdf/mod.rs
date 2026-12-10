@@ -535,17 +535,9 @@ fn build_reader(
         copy_button,
         header_start,
         header_end,
-        more_button,
         split_side_button,
         split_stack_button,
-    } = header_buttons::build_header_buttons(
-        &note_button,
-        &page_num_button,
-        &palette,
-        &style_drop,
-        host,
-    );
-    header_end.append(&more_button);
+    } = header_buttons::build_header_buttons(&palette, &style_drop);
     let StatusBarParts {
         statusbar,
         search_entry,
@@ -617,6 +609,19 @@ fn build_reader(
             &slot,
         );
         crate::cite_button::title_opens_details(host, &reader_window, &title_widget);
+        crate::set_document_menu(
+            &reader_tab,
+            host,
+            vec![
+                ("Add note on this page…", note_button.clone()),
+                ("Set page numbering…", page_num_button.clone()),
+                ("Export notes…", export_button.clone()),
+                ("Save a copy with annotations…", copy_button.clone()),
+                ("Split view: side by side", split_side_button.clone()),
+                ("Split view: top and bottom", split_stack_button.clone()),
+            ],
+            &popout_button,
+        );
     }
     let quick_mark: QuickMarkSlot = Rc::new(RefCell::new(None));
     let reflow_popover: RebuildNotesCell = Rc::new(RefCell::new(None));

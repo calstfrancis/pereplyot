@@ -14,7 +14,8 @@
 - **The page-colours button** (normal, dark, sepia) shows a sun, not a moon, so it no longer looks like the app's dark theme.
 - **The reader's own Maximize button is gone;** the window's title-bar controls already do it.
 - **The sidebar tab "More" is now "References",** after what it mostly holds; the index and the figure list are still in its menu.
-- **"Add to Kartoteka" moved to the new Cite button,** and only shows when Kartoteka is installed, instead of offering a hand-off that could only fail. It is no longer in the reader's ⋮ menu.
+- **"Add to Kartoteka" moved to the new Cite button,** and only shows when Kartoteka is installed, instead of offering a hand-off that could only fail.
+- **One menu per window.** The reader's ⋮ More button is gone: its rows (add a note, page numbering, export, save a copy, split view, text size in EPUBs, open in a new window) are now the top section of the ≡ menu, headed *This document*, with *Document details…* and *Add to Library* beside them. The rest of ≡ is the app's, as before; on the start page only that part shows.
 
 ### Added
 

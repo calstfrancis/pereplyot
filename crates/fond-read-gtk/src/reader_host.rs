@@ -37,6 +37,9 @@ const HEADER_SLOTS_DATA_KEY: &str = "fond-reader-header-slots";
 const TOAST_DATA_KEY: &str = "fond-reader-toasts";
 
 const KEY_HANDLER_DATA_KEY: &str = "fond-reader-key-handler";
+const TAB_MENU_DATA_KEY: &str = "fond-reader-tab-menu";
+
+type TabMenu = Rc<dyn Fn(&gtk4::Box, &gtk4::Popover)>;
 const CITE_BUTTON_DATA_KEY: &str = "fond-reader-cite-button";
 
 type KeyHandler = Rc<dyn Fn(gtk4::gdk::Key, gtk4::gdk::ModifierType) -> glib::Propagation>;
@@ -98,7 +101,7 @@ thread_local! {
     static MAIN_HOST: RefCell<Option<(gtk4::Window, adw::TabView)>> = const { RefCell::new(None) };
     // Optional bottom-right status-bar widget an embedding app can ask every reader host
     // window (the shared one and any popped-out ones) to carry — see `set_host_footer`.
-    static HOST_MENU: RefCell<Option<Rc<dyn Fn() -> gtk4::Widget>>> = const { RefCell::new(None) };
+    static HOST_MENU: RefCell<Option<Rc<dyn Fn() -> gtk4::Popover>>> = const { RefCell::new(None) };
     static HOST_FOOTER: RefCell<Option<Rc<dyn Fn() -> gtk4::Widget>>> = const { RefCell::new(None) };
 }
 
@@ -116,11 +119,11 @@ pub fn set_host_footer(factory: impl Fn() -> gtk4::Widget + 'static) {
     HOST_FOOTER.with(|cell| *cell.borrow_mut() = Some(Rc::new(factory)));
 }
 
-/// Reserve a widget (typically a menu button) for the far end of every reader host window's
-/// header, built fresh per window. Lets the embedding app offer its settings from the reader
-/// itself, which matters when the reader was launched by another app and the app's own window
-/// was never shown.
-pub fn set_host_menu(factory: impl Fn() -> gtk4::Widget + 'static) {
+/// The app's rows for the ≡ menu at the far end of every reader host window's header, built
+/// fresh per window. The selected tab's document rows (see [`set_tab_menu`]) go above them, so
+/// each window has one menu. Matters too when the reader was launched by another app and the
+/// app's own window was never shown.
+pub fn set_host_menu(factory: impl Fn() -> gtk4::Popover + 'static) {
     HOST_MENU.with(|cell| *cell.borrow_mut() = Some(Rc::new(factory)));
 }
 
@@ -239,8 +242,8 @@ fn wire_host(host: &gtk4::Window, set_content: impl FnOnce(&adw::ToolbarView)) -
     let header = adw::HeaderBar::new();
     header.add_css_class("fond-chrome");
 
-    if let Some(menu) = HOST_MENU.with(|cell| cell.borrow().as_ref().map(|f| f())) {
-        header.pack_end(&menu);
+    if let Some(popover) = HOST_MENU.with(|cell| cell.borrow().as_ref().map(|f| f())) {
+        header.pack_end(&main_menu(&popover, &tab_view));
     }
 
     let fullscreen_button = gtk4::Button::from_icon_name("view-fullscreen-symbolic");
@@ -555,6 +558,63 @@ pub(crate) fn set_tab_cite_button(tab: &ReaderTab, button: &gtk4::MenuButton) {
     unsafe {
         tab.page.set_data(CITE_BUTTON_DATA_KEY, button.clone());
     }
+}
+
+/// Give this tab its rows in the window's ≡ menu: `fill` appends them to the box each time the
+/// menu opens while this tab is selected, so they can follow the document's state.
+pub fn set_tab_menu(tab: &ReaderTab, fill: impl Fn(&gtk4::Box, &gtk4::Popover) + 'static) {
+    let boxed: TabMenu = Rc::new(fill);
+    unsafe {
+        tab.page.set_data(TAB_MENU_DATA_KEY, boxed);
+    }
+}
+
+/// The window's ≡ button: "This document" (the selected tab's rows), then the app's.
+fn main_menu(popover: &gtk4::Popover, tab_view: &adw::TabView) -> gtk4::MenuButton {
+    let document = gtk4::Box::new(gtk4::Orientation::Vertical, 2);
+    document.set_margin_top(6);
+    document.set_margin_start(6);
+    document.set_margin_end(6);
+    let separator = gtk4::Separator::new(gtk4::Orientation::Horizontal);
+    separator.set_margin_top(4);
+    let outer = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+    outer.append(&document);
+    outer.append(&separator);
+    if let Some(app_rows) = popover.child() {
+        popover.set_child(gtk4::Widget::NONE);
+        outer.append(&app_rows);
+    }
+    popover.set_child(Some(&outer));
+    let tab_view = tab_view.downgrade();
+    popover.connect_show(move |popover| {
+        clear_box(&document);
+        let fill = tab_view
+            .upgrade()
+            .and_then(|v| v.selected_page())
+            .and_then(|page| unsafe {
+                page.data::<TabMenu>(TAB_MENU_DATA_KEY)
+                    .map(|f| f.as_ref().clone())
+            });
+        if let Some(fill) = fill {
+            let heading = gtk4::Label::new(Some("This document"));
+            heading.add_css_class("dim-label");
+            heading.add_css_class("caption-heading");
+            heading.set_xalign(0.0);
+            heading.set_margin_start(6);
+            document.append(&heading);
+            fill(&document, popover);
+        }
+        let any = document.first_child().is_some();
+        document.set_visible(any);
+        separator.set_visible(any);
+    });
+    let button = gtk4::MenuButton::new();
+    button.set_icon_name("open-menu-symbolic");
+    button.set_tooltip_text(Some("Main menu"));
+    button.update_property(&[gtk4::accessible::Property::Label("Main menu")]);
+    button.add_css_class("flat");
+    button.set_popover(Some(popover));
+    button
 }
 
 /// Give this tab its keyboard shortcuts. The host window calls `handler` for every key press

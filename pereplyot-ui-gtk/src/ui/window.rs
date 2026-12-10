@@ -203,14 +203,7 @@ pub fn build(app: &adw::Application, config: Config) -> Rc<Widgets> {
     crate::ui::backups::attach_status(&backup_status, &widgets);
     {
         let widgets = widgets.clone();
-        fond_read_gtk::reader_host::set_host_menu(move || {
-            let button = gtk4::MenuButton::new();
-            button.set_icon_name("open-menu-symbolic");
-            button.set_tooltip_text(Some("Main Menu"));
-            button.add_css_class("flat");
-            button.set_popover(Some(&menu::build(&widgets)));
-            button.upcast()
-        });
+        fond_read_gtk::reader_host::set_host_menu(move || menu::build(&widgets));
     }
     fond_read_gtk::reader_host::install_home(
         &widgets.window,

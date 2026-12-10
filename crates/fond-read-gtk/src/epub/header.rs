@@ -16,12 +16,10 @@ pub(super) struct HeaderParts {
     pub(super) header_end: gtk4::Box,
 }
 
-#[allow(clippy::too_many_arguments)]
 pub(super) fn build_header(
     has_toc: bool,
     search_toggle: &gtk4::ToggleButton,
     web_view: &webkit6::WebView,
-    host: &Rc<dyn ReaderHost>,
 ) -> HeaderParts {
     let search_toggle = search_toggle.clone();
     let web_view = web_view.clone();
@@ -117,8 +115,8 @@ pub(super) fn build_header(
     popout_button.set_tooltip_text(Some("Open in a new window"));
 
     // Visual order, left to right, in the shared host header: Contents, Search, Undo, Redo
-    // (start) … chapter nav (centre) … reading theme, font, Export, font-size, colour
-    // palette, Mode, Apply, Open in new window, Notes (end) — unchanged from when these lived in
+    // (start) … chapter nav (centre) … typography, colour palette, Mode, Apply, Notes (end);
+    // text size, export and new window are rows in the window's ≡ menu — unchanged from when these lived in
     // this tab's own `HeaderBar`, just built as plain boxes now and handed to
     // `reader_host::set_tab_header` below instead of packed directly (see the comment above
     // `let prev` for why).
@@ -128,43 +126,10 @@ pub(super) fn build_header(
     header_start.append(&undo_button);
     header_start.append(&redo_button);
     let header_end = gtk4::Box::new(Orientation::Horizontal, 6);
-    // Text size, export and "new window" live in a menu, as in the PDF reader: nine controls in a
-    // row made this window refuse to be narrower than 1,300 px. The buttons themselves stay (the
-    // palette and shortcuts press them); the menu rows press them too.
-    let more_button = gtk4::MenuButton::new();
-    more_button.set_icon_name("view-more-symbolic");
-    more_button.set_tooltip_text(Some("More: text size, export, new window"));
-    more_button.add_css_class("flat");
-    {
-        let rows = gtk4::Box::new(Orientation::Vertical, 2);
-        rows.set_margin_top(6);
-        rows.set_margin_bottom(6);
-        rows.set_margin_start(6);
-        rows.set_margin_end(6);
-        let popover = gtk4::Popover::new();
-        for (label, target) in [
-            ("Smaller text", zoom_out_button.clone()),
-            ("Larger text", zoom_in_button.clone()),
-            ("Export notes & highlights…", export_button.clone()),
-            ("Open in a new window", popout_button.clone()),
-        ] {
-            let row = crate::popover_button(label, false);
-            let popover = popover.clone();
-            row.connect_clicked(move |_| {
-                popover.popdown();
-                target.emit_clicked();
-            });
-            rows.append(&row);
-        }
-        crate::add_handoff_rows(&rows, &popover, host);
-        popover.set_child(Some(&rows));
-        more_button.set_popover(Some(&popover));
-    }
     header_end.append(&typography_button);
     header_end.append(&palette);
     header_end.append(&mode_drop);
     header_end.append(&apply_button);
-    header_end.append(&more_button);
     header_end.append(&notes_toggle);
 
     HeaderParts {

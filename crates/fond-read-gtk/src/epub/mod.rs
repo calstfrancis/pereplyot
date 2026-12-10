@@ -308,7 +308,7 @@ fn show_epub_reader_prepared(
         popout_button,
         header_start,
         header_end,
-    } = header::build_header(has_toc, &search_toggle, &web_view, host);
+    } = header::build_header(has_toc, &search_toggle, &web_view);
     // Contents sidebar — always built, even for an EPUB with no TOC (an empty, unreachable
     // panel behind a disabled toggle, per the doc comment above).
     let contents_scroll = build_contents_sidebar(
@@ -460,6 +460,16 @@ fn show_epub_reader_prepared(
     let reader_tab = crate::reader_host::open_reader_tab(window, title, &view);
     let reader_window = reader_tab.window_handle();
     crate::register_reader(hash, &reader_tab);
+    crate::set_document_menu(
+        &reader_tab,
+        host,
+        vec![
+            ("Smaller text", zoom_out_button.clone()),
+            ("Larger text", zoom_in_button.clone()),
+            ("Export notes & highlights…", export_button.clone()),
+        ],
+        &popout_button,
+    );
     {
         let reader = reader.clone();
         let view = web_view.clone();

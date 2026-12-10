@@ -229,6 +229,15 @@ Each phase: update `tests/smoke/run.sh` coordinates in the same commit, add to C
   app section.
 - Add a "Keyboard shortcuts" row (Phase 6 builds the window).
 
+**Code done 2026-12-10.** `reader_host::set_tab_menu(tab, fill)` stores a fill closure
+on the tab page; the host builds the ≡ button itself (`main_menu`) around the app's popover
+(`set_host_menu` now takes a `Popover`) and, on show, refills a *This document* section from the
+selected tab. `fond_read_gtk::set_document_menu` is the shared fill: the reader's rows, then
+Document details, Add to Library (while offered), Open in a new window. `add_handoff_rows` is gone.
+Split view and EPUB text size sit in *This document* until Phase 5 moves them to View. No
+"Keyboard shortcuts" row yet: a row with nothing behind it would be worse than none; Phase 7 adds
+it with the window.
+
 ### Phase 5 — View menu and named pane toggles
 - `View ▾` menu button as specified. Keep `continuous_toggle` / `two_page_toggle` as unparented
   model widgets driven by the radio rows, so every existing `is_active()` call site keeps meaning

@@ -555,35 +555,48 @@ pub(crate) fn library_offer(host: &Rc<dyn ReaderHost>) -> Option<(String, Rc<dyn
     }
 }
 
-/// An "Add to Library" row for a reader's More menu, shown only while the host offers it (the
-/// document is not in the Library yet), judged each time the menu opens. Handing the document to
-/// a reference manager is the Cite button's.
-pub(crate) fn add_handoff_rows(
-    rows: &gtk4::Box,
-    popover: &gtk4::Popover,
+/// This tab's rows in the window's ≡ menu: `rows` (each presses its button, greyed out while the
+/// button is), then Document details, Add to Library while the host offers it, and Open in a new
+/// window.
+pub(crate) fn set_document_menu(
+    tab: &reader_host::ReaderTab,
     host: &Rc<dyn ReaderHost>,
+    rows: Vec<(&'static str, gtk4::Button)>,
+    popout: &gtk4::Button,
 ) {
-    let separator = popover_separator();
-    rows.append(&separator);
-    let row = popover_button("Add to Library", false);
-    rows.append(&row);
-    {
-        let (host, popover) = (host.clone(), popover.clone());
-        row.connect_clicked(move |_| {
-            popover.popdown();
-            if let Some(run) = host.library_action() {
-                run();
-            }
-        });
-    }
     let host = host.clone();
-    let show = move || {
-        let on = host.library_action().is_some();
-        row.set_visible(on);
-        separator.set_visible(on);
-    };
-    show();
-    popover.connect_show(move |_| show());
+    let window = tab.window_handle();
+    let popout = popout.clone();
+    reader_host::set_tab_menu(tab, move |list, popover| {
+        let add = |label: &str, run: Rc<dyn Fn()>, sensitive: bool| {
+            let row = popover_button(label, false);
+            row.set_sensitive(sensitive);
+            let popover = popover.clone();
+            row.connect_clicked(move |_| {
+                popover.popdown();
+                run();
+            });
+            list.append(&row);
+        };
+        for (label, target) in &rows {
+            let target = target.clone();
+            let sensitive = target.is_sensitive();
+            add(label, Rc::new(move || target.emit_clicked()), sensitive);
+        }
+        if let Some(run) = details_runner(&host, &window) {
+            add("Document details…", run, true);
+        }
+        if let Some(run) = host.library_action() {
+            add("Add to Library", run, true);
+        }
+        let sensitive = popout.is_sensitive();
+        let popout = popout.clone();
+        add(
+            "Open in a new window",
+            Rc::new(move || popout.emit_clicked()),
+            sensitive,
+        );
+    });
 }
 
 /// The margined rule between logical groups of popover rows. Copied for the same reason as

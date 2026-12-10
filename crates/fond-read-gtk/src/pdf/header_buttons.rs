@@ -14,21 +14,14 @@ pub(super) struct HeaderButtonsParts {
     pub(super) copy_button: gtk4::Button,
     pub(super) header_start: gtk4::Box,
     pub(super) header_end: gtk4::Box,
-    pub(super) more_button: gtk4::MenuButton,
     pub(super) split_side_button: gtk4::Button,
     pub(super) split_stack_button: gtk4::Button,
 }
 
-#[allow(clippy::too_many_arguments)]
 pub(super) fn build_header_buttons(
-    note_button: &gtk4::Button,
-    page_num_button: &gtk4::Button,
     palette: &gtk4::Box,
     style_drop: &gtk4::DropDown,
-    host: &Rc<dyn ReaderHost>,
 ) -> HeaderButtonsParts {
-    let note_button = note_button.clone();
-    let page_num_button = page_num_button.clone();
     let palette = palette.clone();
     let style_drop = style_drop.clone();
     // Always enabled — Thumbnails is always available even for a PDF with no outline
@@ -135,45 +128,10 @@ pub(super) fn build_header_buttons(
     header_end.append(&continuous_toggle);
     header_end.append(&palette);
     header_end.append(&style_drop);
-    // Two ways to split the document into a second pane of itself (see `split.rs`); the menu rows
-    // below press these.
+    // Two ways to split the document into a second pane of itself (see `split.rs`); rows in the
+    // window's ≡ menu press these.
     let split_side_button = gtk4::Button::new();
     let split_stack_button = gtk4::Button::new();
-    let more_button = gtk4::MenuButton::new();
-    more_button.set_icon_name("view-more-symbolic");
-    more_button.set_tooltip_text(Some(
-        "More: note, page numbering, export, split view, new window",
-    ));
-    more_button.add_css_class("flat");
-    {
-        let rows = gtk4::Box::new(Orientation::Vertical, 2);
-        rows.set_margin_top(6);
-        rows.set_margin_bottom(6);
-        rows.set_margin_start(6);
-        rows.set_margin_end(6);
-        let more_popover = gtk4::Popover::new();
-        for (label, target) in [
-            ("Add note on this page…", note_button.clone()),
-            ("Set page numbering…", page_num_button.clone()),
-            ("Export notes…", export_button.clone()),
-            ("Save a copy with annotations…", copy_button.clone()),
-            ("Split view: side by side", split_side_button.clone()),
-            ("Split view: top and bottom", split_stack_button.clone()),
-            ("Open in a new window", popout_button.clone()),
-        ] {
-            let row = popover_button(label, false);
-            row.set_sensitive(target.is_sensitive());
-            let popover = more_popover.clone();
-            row.connect_clicked(move |_| {
-                popover.popdown();
-                target.emit_clicked();
-            });
-            rows.append(&row);
-        }
-        crate::add_handoff_rows(&rows, &more_popover, host);
-        more_popover.set_child(Some(&rows));
-        more_button.set_popover(Some(&more_popover));
-    }
     HeaderButtonsParts {
         sidebar_toggle,
         notes_toggle,
@@ -188,7 +146,6 @@ pub(super) fn build_header_buttons(
         copy_button,
         header_start,
         header_end,
-        more_button,
         split_side_button,
         split_stack_button,
     }
