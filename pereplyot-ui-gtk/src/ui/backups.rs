@@ -1,6 +1,7 @@
-//! The Backup and Earlier versions windows, and the daily automatic backup.
+//! The Backup window (backups, and keeping the data in a sync folder), the Earlier versions
+//! window, and the daily automatic backup.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::Rc;
 
@@ -11,6 +12,8 @@ use libadwaita::prelude::*;
 use crate::backup;
 use crate::config::Config;
 use crate::notes_versions;
+use crate::sync_folder::{self, State};
+use crate::sync_places::{self, Place};
 use crate::ui::{toast, Widgets};
 
 fn when(time: i64) -> String {
@@ -69,6 +72,55 @@ fn confirm(
 thread_local! {
     static RUNNING: Cell<bool> = const { Cell::new(false) };
     static WARNED: Cell<bool> = const { Cell::new(false) };
+    static FAILED: RefCell<Option<String>> = const { RefCell::new(None) };
+    static STATUS: RefCell<Option<gtk4::Button>> = const { RefCell::new(None) };
+}
+
+fn ago(time: i64) -> String {
+    let secs = fond_read_gtk::versions::now() - time;
+    match secs {
+        s if s < 90 => "just now".into(),
+        s if s < 90 * 60 => format!("{} minutes ago", (s + 30) / 60),
+        s if s < 36 * 60 * 60 => format!("{} hours ago", (s + 1800) / 3600),
+        _ => format!("on {}", when(time)),
+    }
+}
+
+fn is_linked() -> bool {
+    matches!(sync_folder::state(), State::Linked(_))
+}
+
+/// The status-bar caption: shown only when the notes are on this computer alone, or the last
+/// automatic backup failed.
+pub fn attach_status(button: &gtk4::Button, widgets: &Rc<Widgets>) {
+    button.add_css_class("flat");
+    button.add_css_class("caption");
+    let w = widgets.clone();
+    button.connect_clicked(move |_| show_backup(&w));
+    STATUS.with(|s| *s.borrow_mut() = Some(button.clone()));
+    refresh_status();
+}
+
+fn refresh_status() {
+    let unprotected = Config::load().backup_folder.is_empty() && !is_linked();
+    let failed = FAILED.with(|f| f.borrow().clone());
+    STATUS.with(|s| {
+        let Some(button) = &*s.borrow() else { return };
+        let shown = match (failed, unprotected) {
+            (Some(e), _) => Some(("Backup failed", e)),
+            (None, true) => Some((
+                "Not backed up",
+                "Your notes are only on this computer. Click to keep a copy somewhere else."
+                    .to_string(),
+            )),
+            _ => None,
+        };
+        button.set_visible(shown.is_some());
+        if let Some((label, tip)) = shown {
+            button.set_label(label);
+            button.set_tooltip_text(Some(&tip));
+        }
+    });
 }
 
 /// Back up to the chosen folder off the main thread; `done` gets the outcome, or `None` if a
@@ -94,15 +146,30 @@ fn run_backup(
         .await
         .unwrap_or_else(|_| Some(Err("Backup failed unexpectedly".into())));
         RUNNING.with(|r| r.set(false));
+        match &result {
+            Some(Ok(_)) => FAILED.with(|f| *f.borrow_mut() = None),
+            Some(Err(e)) => FAILED.with(|f| *f.borrow_mut() = Some(e.clone())),
+            None => {}
+        }
+        refresh_status();
         done(result);
     });
 }
 
-/// Check now and every hour whether a daily backup is due.
+/// Check now and every hour whether a daily backup is due, and merge any conflict copies a
+/// sync client has left.
 pub fn start_automatic(widgets: &Rc<Widgets>) {
     let check = {
         let widgets = widgets.clone();
         move || {
+            if is_linked() {
+                glib::spawn_future_local(async {
+                    let _ = gio::spawn_blocking(|| {
+                        sync_folder::resolve_conflicts(&crate::paths::data_dir())
+                    })
+                    .await;
+                });
+            }
             let folder = Config::load().backup_folder;
             if folder.is_empty() {
                 return;
@@ -128,195 +195,437 @@ pub fn start_automatic(widgets: &Rc<Widgets>) {
     });
 }
 
+struct Ctx {
+    widgets: Rc<Widgets>,
+    window: adw::Window,
+    toasts: adw::ToastOverlay,
+    places: Vec<Place>,
+}
+
 pub fn show_backup(widgets: &Rc<Widgets>) {
-    let window = dialog_window(&widgets.window, "Backup", -1);
+    let window = dialog_window(&widgets.window, "Backup and sync", 640);
     let toasts = adw::ToastOverlay::new();
     let toolbar = adw::ToolbarView::new();
     toolbar.add_top_bar(&adw::HeaderBar::new());
-    let page = page_box();
-    toasts.set_child(Some(&page));
     toolbar.set_content(Some(&toasts));
     window.set_content(Some(&toolbar));
-    fill_backup(widgets, &window, &toasts, &page);
     window.present();
-}
-
-fn fill_backup(
-    widgets: &Rc<Widgets>,
-    window: &adw::Window,
-    toasts: &adw::ToastOverlay,
-    page: &gtk4::Box,
-) {
-    while let Some(c) = page.first_child() {
-        page.remove(&c);
-    }
-    let folder = Config::load().backup_folder;
-    page.append(&wrapped(&format!(
-        "Pereplyot can copy your notes, highlights, bookmarks, reading places, notebooks and Library \
-         into a folder you choose, once a day, keeping the last {}. Pick a folder that a sync \
-         service or backup drive looks after, and the copies leave this computer too. They are \
-         plain files you can open yourself.",
-        backup::KEEP
-    )));
-    let aside = wrapped(
-        "Notes on documents opened from Kartoteka or Sputnik are kept in those apps' own folders, \
-         so they are backed up with those, not here.",
-    );
-    aside.add_css_class("dim-label");
-    page.append(&aside);
-
-    let status = wrapped("");
-    status.add_css_class("dim-label");
-    page.append(&status);
-    if folder.is_empty() {
-        status.set_text("Off");
-    } else {
-        status.set_text(&format!("Backing up to {folder}"));
-        let status = status.clone();
-        let dest = PathBuf::from(&folder);
-        let folder = folder.clone();
-        glib::spawn_future_local(async move {
-            let newest = gio::spawn_blocking(move || backup::list(&dest).into_iter().next())
-                .await
-                .ok()
-                .flatten();
-            let last = match newest {
-                Some(b) => format!(
-                    "last backup {} ({} document(s) with notes)",
-                    when(b.created),
-                    b.documents
-                ),
-                None => "no backup there yet".to_string(),
-            };
-            status.set_text(&format!("Backing up to {folder} — {last}"));
-        });
-    }
-
-    let buttons = gtk4::Box::new(gtk4::Orientation::Horizontal, 6);
-    let choose = gtk4::Button::with_label(if folder.is_empty() {
-        "Choose a folder…"
-    } else {
-        "Change folder…"
+    let widgets = widgets.clone();
+    glib::spawn_future_local(async move {
+        // A stalled FUSE mount (pCloud, a dead network share) can block the folder checks.
+        let places = gio::spawn_blocking(sync_places::detect)
+            .await
+            .unwrap_or_default();
+        fill(&Rc::new(Ctx {
+            widgets,
+            window,
+            toasts,
+            places,
+        }));
     });
-    {
-        let (widgets, window, toasts, page) = (
-            widgets.clone(),
-            window.clone(),
-            toasts.clone(),
-            page.clone(),
-        );
-        choose.connect_clicked(move |_| {
-            let dialog = gtk4::FileDialog::builder()
-                .title("Folder for backups")
-                .build();
-            let (widgets, window2, toasts, page) = (
-                widgets.clone(),
-                window.clone(),
-                toasts.clone(),
-                page.clone(),
-            );
-            dialog.select_folder(Some(&window), gio::Cancellable::NONE, move |result| {
-                let Some(path) = result.ok().and_then(|f| f.path()) else {
-                    return;
-                };
-                let mut config = Config::load();
-                config.backup_folder = path.to_string_lossy().into_owned();
-                config.save();
-                back_up_now(&widgets, &window2, &toasts, &page);
-            });
-        });
-    }
-    buttons.append(&choose);
-    if !folder.is_empty() {
-        let now = gtk4::Button::with_label("Back up now");
-        let (w, window2, toasts2, page2) = (
-            widgets.clone(),
-            window.clone(),
-            toasts.clone(),
-            page.clone(),
-        );
-        now.connect_clicked(move |b| {
-            b.set_sensitive(false);
-            back_up_now(&w, &window2, &toasts2, &page2);
-        });
-        buttons.append(&now);
-        let off = gtk4::Button::with_label("Turn off");
-        off.add_css_class("flat");
-        let (w, window2, toasts2, page2) = (
-            widgets.clone(),
-            window.clone(),
-            toasts.clone(),
-            page.clone(),
-        );
-        off.connect_clicked(move |_| {
-            let mut config = Config::load();
-            config.backup_folder.clear();
-            config.save();
-            fill_backup(&w, &window2, &toasts2, &page2);
-        });
-        buttons.append(&off);
-    }
-    page.append(&buttons);
-
-    let restore = gtk4::Button::with_label("Restore from a backup…");
-    restore.set_halign(gtk4::Align::Start);
-    restore.set_tooltip_text(Some(
-        "Bring back notes, notebooks and Library documents that are missing here",
-    ));
-    {
-        let (widgets, window, toasts) = (widgets.clone(), window.clone(), toasts.clone());
-        restore.connect_clicked(move |_| pick_restore(&widgets, &window, &toasts));
-    }
-    page.append(&restore);
 }
 
-fn back_up_now(
-    widgets: &Rc<Widgets>,
-    window: &adw::Window,
-    toasts: &adw::ToastOverlay,
-    page: &gtk4::Box,
-) {
+fn place_row(
+    title: &str,
+    subtitle: &str,
+    icon: &str,
+    action: impl Fn() + 'static,
+) -> adw::ActionRow {
+    let row = adw::ActionRow::builder()
+        .title(glib::markup_escape_text(title).as_str())
+        .subtitle(glib::markup_escape_text(subtitle).as_str())
+        .activatable(true)
+        .build();
+    row.add_prefix(&gtk4::Image::from_icon_name(icon));
+    row.add_suffix(&gtk4::Image::from_icon_name("go-next-symbolic"));
+    crate::ui::on_open(row.upcast_ref(), action);
+    row
+}
+
+fn home_path(path: &std::path::Path) -> String {
+    let home = glib::home_dir();
+    match path.strip_prefix(&home) {
+        Ok(rest) => format!("~/{}", rest.display()),
+        Err(_) => path.display().to_string(),
+    }
+}
+
+fn choose_folder(c: &Rc<Ctx>, title: &str, then: impl Fn(PathBuf) + 'static) {
+    let dialog = gtk4::FileDialog::builder().title(title).build();
+    dialog.select_folder(Some(&c.window), gio::Cancellable::NONE, move |result| {
+        if let Some(path) = result.ok().and_then(|f| f.path()) {
+            then(path);
+        }
+    });
+}
+
+fn fill(c: &Rc<Ctx>) {
     let folder = Config::load().backup_folder;
-    let (widgets, window, toasts, page) = (
-        widgets.clone(),
-        window.clone(),
-        toasts.clone(),
-        page.clone(),
+    let page = adw::PreferencesPage::new();
+
+    let top = adw::PreferencesGroup::new();
+    let status = adw::ActionRow::new();
+    status.set_subtitle_lines(3);
+    top.add(&status);
+    page.add(&top);
+
+    if folder.is_empty() {
+        status.set_title("Not backed up yet");
+        status.set_subtitle(
+            "Choose a place below and Pereplyot copies your notes, highlights, bookmarks, \
+             notebooks and Library there once a day. Nothing else to set up.",
+        );
+        let group = adw::PreferencesGroup::new();
+        group.set_title("Keep a copy in");
+        group.set_description(Some(
+            "A folder your sync app shares, or a backup drive, takes the copies off this computer.",
+        ));
+        for place in &c.places {
+            let (c2, dest) = (c.clone(), place.path.join("Pereplyot backups"));
+            group.add(&place_row(
+                &place.name,
+                &home_path(&place.path),
+                "folder-remote-symbolic",
+                move || start_backups(&c2, dest.clone()),
+            ));
+        }
+        let c2 = c.clone();
+        group.add(&place_row(
+            "Another folder or drive…",
+            "",
+            "folder-symbolic",
+            move || {
+                let c3 = c2.clone();
+                choose_folder(&c2, "Folder for backups", move |p| start_backups(&c3, p));
+            },
+        ));
+        page.add(&group);
+    } else {
+        let dest = PathBuf::from(&folder);
+        let place = sync_places::describe(&dest, &c.places);
+        status.set_title("Backed up");
+        status.set_subtitle(&format!(
+            "Every day, to {place}. The last {} are kept.",
+            backup::KEEP
+        ));
+        if let Some(e) = FAILED.with(|f| f.borrow().clone()) {
+            status.set_title("The last backup failed");
+            status.set_subtitle(&e);
+        }
+        let now = gtk4::Button::with_label("Back up now");
+        now.set_valign(gtk4::Align::Center);
+        {
+            let c = c.clone();
+            now.connect_clicked(move |b| {
+                b.set_sensitive(false);
+                back_up_now(&c);
+            });
+        }
+        status.add_suffix(&now);
+        {
+            let (status, dest, place) = (status.clone(), dest.clone(), place.clone());
+            glib::spawn_future_local(async move {
+                let newest = gio::spawn_blocking(move || backup::list(&dest).into_iter().next())
+                    .await
+                    .ok()
+                    .flatten();
+                if FAILED.with(|f| f.borrow().is_some()) {
+                    return;
+                }
+                match newest {
+                    Some(b) => status.set_title(&format!("Backed up {}", ago(b.created))),
+                    None => status.set_title(&format!("Not backed up to {place} yet")),
+                }
+            });
+        }
+
+        let group = adw::PreferencesGroup::new();
+        group.set_description(Some(
+            "Notes on documents opened from Kartoteka or Sputnik are kept in those apps' \
+             libraries and backed up with them.",
+        ));
+        let c2 = c.clone();
+        group.add(&place_row(
+            "Restore…",
+            "Bring back anything missing here. Nothing here is overwritten.",
+            "document-revert-symbolic",
+            move || restore_newest(&c2),
+        ));
+        let c2 = c.clone();
+        group.add(&place_row(
+            "Back up somewhere else…",
+            &home_path(&dest),
+            "folder-symbolic",
+            move || {
+                let c3 = c2.clone();
+                choose_folder(&c2, "Folder for backups", move |p| start_backups(&c3, p));
+            },
+        ));
+        let stop = adw::ActionRow::builder()
+            .title("Stop backing up")
+            .subtitle("Backups already made are left where they are.")
+            .activatable(true)
+            .build();
+        {
+            let c = c.clone();
+            crate::ui::on_open(stop.upcast_ref(), move || {
+                let mut config = Config::load();
+                config.backup_folder.clear();
+                config.save();
+                FAILED.with(|f| *f.borrow_mut() = None);
+                refresh_status();
+                fill(&c);
+            });
+        }
+        group.add(&stop);
+        page.add(&group);
+    }
+
+    page.add(&sync_group(c));
+    c.toasts.set_child(Some(&page));
+}
+
+fn sync_group(c: &Rc<Ctx>) -> adw::PreferencesGroup {
+    let group = adw::PreferencesGroup::new();
+    group.set_title("Read on more than one computer");
+    match sync_folder::state() {
+        State::Linked(path) => {
+            group.set_description(Some(
+                "Do the same on your other computers and they share notes. If two change the \
+                 same notes, every mark is kept and the latest edit of each wins.",
+            ));
+            let row = adw::ActionRow::builder()
+                .title(format!(
+                    "Synced through {}",
+                    glib::markup_escape_text(&sync_folder_name(&path, &c.places))
+                ))
+                .subtitle(glib::markup_escape_text(&home_path(&path)).as_str())
+                .build();
+            let stop = gtk4::Button::with_label("Stop");
+            stop.set_valign(gtk4::Align::Center);
+            stop.set_tooltip_text(Some("Keep the notes on this computer only"));
+            let c = c.clone();
+            stop.connect_clicked(move |_| {
+                let c2 = c.clone();
+                confirm(
+                    &c.window,
+                    "Stop syncing?",
+                    "Pereplyot takes a copy of your notes back to this computer and stops using \
+                     the shared folder, which is left as it is. Pereplyot closes and opens again \
+                     to finish.",
+                    "Stop Syncing",
+                    move || switch_data(&c2, None),
+                );
+            });
+            row.add_suffix(&stop);
+            group.add(&row);
+        }
+        State::Local => {
+            group.set_description(Some(
+                "Keep Pereplyot's notes in a folder your sync app shares, then choose the same \
+                 folder on your other computers.",
+            ));
+            for place in &c.places {
+                let (c2, name, path) = (c.clone(), place.name.clone(), place.path.clone());
+                group.add(&place_row(
+                    &format!("Use {}", place.name),
+                    &home_path(&place.path),
+                    "folder-remote-symbolic",
+                    move || ask_to_sync(&c2, &name, path.clone()),
+                ));
+            }
+            let c2 = c.clone();
+            group.add(&place_row(
+                "Another synced folder…",
+                "",
+                "folder-symbolic",
+                move || {
+                    let c3 = c2.clone();
+                    choose_folder(&c2, "The folder your sync app shares", move |p| {
+                        let name = sync_places::describe(&p, &c3.places);
+                        ask_to_sync(&c3, &name, p);
+                    });
+                },
+            ));
+        }
+    }
+    group
+}
+
+fn sync_folder_name(path: &std::path::Path, places: &[Place]) -> String {
+    match sync_places::place_of(path, places) {
+        Some(p) => p.name.clone(),
+        None => path
+            .parent()
+            .and_then(|p| p.file_name())
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "a shared folder".into()),
+    }
+}
+
+fn ask_to_sync(c: &Rc<Ctx>, name: &str, folder: PathBuf) {
+    let c2 = c.clone();
+    confirm(
+        &c.window,
+        &format!("Keep your notes in {name}?"),
+        &format!(
+            "Pereplyot copies its notes to {} and works from there. If that folder already \
+             holds Pereplyot notes from another computer, the two are merged and every mark is \
+             kept. Pereplyot closes and opens again to finish.",
+            home_path(&folder.join("Pereplyot"))
+        ),
+        &format!("Use {name}"),
+        move || switch_data(&c2, Some(folder.clone())),
     );
+}
+
+/// Moves the data into a sync folder (or back out of one with `None`), then relaunches.
+fn switch_data(c: &Rc<Ctx>, folder: Option<PathBuf>) {
+    let c = c.clone();
+    glib::spawn_future_local(async move {
+        let done = gio::spawn_blocking(move || match folder {
+            Some(f) => sync_folder::use_folder(&f),
+            None => sync_folder::stop(),
+        })
+        .await
+        .unwrap_or_else(|_| Err("it stopped unexpectedly".into()));
+        match done {
+            Ok(()) => {
+                if !relaunch(&c.widgets) {
+                    c.toasts.add_toast(adw::Toast::new(
+                        "Done. Close and reopen Pereplyot to finish",
+                    ));
+                    fill(&c);
+                }
+            }
+            Err(e) => {
+                let t = adw::Toast::new(&format!("Couldn't do that: {e}"));
+                t.set_timeout(0);
+                c.toasts.add_toast(t);
+            }
+        }
+    });
+}
+
+/// Starts a new Pereplyot a moment after this one quits. False if it couldn't.
+fn relaunch(widgets: &Rc<Widgets>) -> bool {
+    use std::os::unix::process::CommandExt;
+    use std::process::Command;
+    let Some(app) = widgets.window.application() else {
+        return false;
+    };
+    let spawned = if std::path::Path::new("/.flatpak-info").exists() {
+        Command::new("flatpak-spawn")
+            .args(["sh", "-c", "sleep 1; exec pereplyot"])
+            .process_group(0)
+            .spawn()
+    } else {
+        let Ok(exe) = std::env::current_exe() else {
+            return false;
+        };
+        Command::new("sh")
+            .args(["-c", "sleep 1; exec \"$0\""])
+            .arg(exe)
+            .process_group(0)
+            .spawn()
+    };
+    if spawned.is_err() {
+        return false;
+    }
+    app.quit();
+    true
+}
+
+fn start_backups(c: &Rc<Ctx>, dest: PathBuf) {
+    if let Err(e) = std::fs::create_dir_all(&dest) {
+        c.toasts
+            .add_toast(adw::Toast::new(&format!("Couldn't use that folder: {e}")));
+        return;
+    }
+    let mut config = Config::load();
+    config.backup_folder = dest.to_string_lossy().into_owned();
+    config.save();
+    back_up_now(c);
+}
+
+fn back_up_now(c: &Rc<Ctx>) {
+    let folder = Config::load().backup_folder;
+    let c = c.clone();
+    fill(&c);
     run_backup(PathBuf::from(folder), false, move |outcome| {
         let message = match outcome {
-            Some(Ok(b)) => format!("Backed up {} document(s) with notes", b.documents),
+            Some(Ok(b)) if b.documents == 0 => "Backed up".to_string(),
+            Some(Ok(b)) => format!("Backed up, with the notes of {} document(s)", b.documents),
             Some(Err(e)) => e,
             None => "A backup is already running".to_string(),
         };
-        toasts.add_toast(adw::Toast::new(&message));
-        fill_backup(&widgets, &window, &toasts, &page);
+        c.toasts.add_toast(adw::Toast::new(&message));
+        fill(&c);
     });
 }
 
-fn pick_restore(widgets: &Rc<Widgets>, window: &adw::Window, toasts: &adw::ToastOverlay) {
+fn restore_newest(c: &Rc<Ctx>) {
+    let dest = PathBuf::from(Config::load().backup_folder);
+    let c = c.clone();
+    glib::spawn_future_local(async move {
+        let newest = gio::spawn_blocking(move || backup::list(&dest).into_iter().next())
+            .await
+            .ok()
+            .flatten();
+        let Some(newest) = newest else {
+            pick_restore(&c);
+            return;
+        };
+        let dialog = adw::MessageDialog::new(
+            Some(&c.window),
+            Some("Restore from the newest backup?"),
+            Some(&format!(
+                "The backup made {} brings back notes, notebooks and Library documents missing \
+                 here, and highlights a document here lacks. Nothing here is removed or \
+                 overwritten, and each document's notes are kept as an earlier version first.",
+                ago(newest.created)
+            )),
+        );
+        dialog.add_responses(&[
+            ("cancel", "Cancel"),
+            ("other", "Choose Another…"),
+            ("yes", "Restore"),
+        ]);
+        dialog.set_response_appearance("yes", adw::ResponseAppearance::Suggested);
+        dialog.set_close_response("cancel");
+        dialog.connect_response(None, move |_, id| match id {
+            "yes" => restore_from(&c.widgets, &c.toasts, newest.path.clone()),
+            "other" => pick_restore(&c),
+            _ => {}
+        });
+        dialog.present();
+    });
+}
+
+fn pick_restore(c: &Rc<Ctx>) {
     let dialog = gtk4::FileDialog::builder()
-        .title("Choose a backup folder (named “Pereplyot backup …”)")
+        .title("Choose a backup (a folder named “Pereplyot backup …”)")
         .build();
     let folder = Config::load().backup_folder;
     if !folder.is_empty() {
         dialog.set_initial_folder(Some(&gio::File::for_path(&folder)));
     }
-    let (widgets, window2, toasts) = (widgets.clone(), window.clone(), toasts.clone());
-    dialog.select_folder(Some(window), gio::Cancellable::NONE, move |result| {
+    let c = c.clone();
+    let window = c.window.clone();
+    dialog.select_folder(Some(&window), gio::Cancellable::NONE, move |result| {
         let Some(path) = result.ok().and_then(|f| f.path()) else {
             return;
         };
-        let (widgets, toasts) = (widgets.clone(), toasts.clone());
+        let c2 = c.clone();
         confirm(
-            &window2,
+            &c.window,
             "Restore from this backup?",
             "Notes, notebooks and Library documents missing here are brought back, and documents \
              here gain any highlights they lack, including ones deleted since the backup. Nothing \
              here is removed or overwritten, and each document's notes are kept as an earlier \
              version before they change. Documents open in a reader are left alone.",
             "Restore",
-            move || restore_from(&widgets, &toasts, path.clone()),
+            move || restore_from(&c2.widgets, &c2.toasts, path.clone()),
         );
     });
 }

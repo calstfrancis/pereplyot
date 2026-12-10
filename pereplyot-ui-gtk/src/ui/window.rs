@@ -172,7 +172,9 @@ pub fn build(app: &adw::Application, config: Config) -> Rc<Widgets> {
         .build();
     version_button.add_css_class("flat");
     version_button.add_css_class("caption");
+    let backup_status = gtk4::Button::new();
     statusbar.append(&statusbar_spacer);
+    statusbar.append(&backup_status);
     statusbar.append(&version_button);
 
     let toolbar = adw::ToolbarView::new();
@@ -197,6 +199,7 @@ pub fn build(app: &adw::Application, config: Config) -> Rc<Widgets> {
         let widgets = widgets.clone();
         version_button.connect_clicked(move |_| show_changelog(&widgets.window));
     }
+    crate::ui::backups::attach_status(&backup_status, &widgets);
     {
         let widgets = widgets.clone();
         fond_read_gtk::reader_host::set_host_menu(move || {
@@ -378,7 +381,7 @@ fn show_palette(widgets: &Rc<Widgets>, stack: &adw::ViewStack) {
     list.push(action("Textures on highlights (on/off)", "", "patterns"));
     list.push(action("OCR languages…", "", "ocr-languages"));
     list.push(action("Markdown notes folder…", "", "markdown-notes"));
-    list.push(action("Backup…", "", "backup"));
+    list.push(action("Backup and sync…", "", "backup"));
     list.push(action("Earlier versions of notes…", "", "note-versions"));
     list.push(action("What's new…", "", "whats-new"));
     list.push(action("About Pereplyot", "", "about"));
@@ -566,7 +569,7 @@ fn install_actions(app: &adw::Application, widgets: &Rc<Widgets>) {
     let sync_action = gio::SimpleAction::new("sync-folder", None);
     {
         let widgets = widgets.clone();
-        sync_action.connect_activate(move |_, _| crate::ui::sync::show(&widgets));
+        sync_action.connect_activate(move |_, _| crate::ui::backups::show_backup(&widgets));
     }
     window.add_action(&sync_action);
 

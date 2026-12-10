@@ -1,5 +1,18 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- **Backup and sync is one window, and setting it up is one click.** "Backup…" and "Sync folder…" are now a single *Backup and sync…* window. It lists the Nextcloud, ownCloud, Dropbox, Syncthing, pCloud, MEGA, OneDrive, Seafile, Insync and Proton Drive folders it finds on the computer by name: choose one and the first backup runs straight away, then once a day. "Another folder or drive…" is there for anything else. The top line says when the last backup was made.
+- **Restore uses the newest backup** without hunting for its folder; "Choose Another…" picks an older one.
+- **Reading on more than one computer** is in the same window. Choosing a sync folder (or stopping) closes Pereplyot and opens it again by itself, instead of asking you to restart.
+- **Conflict copies merge on their own,** at start-up and every hour while the notes are in a sync folder. The "Merge conflicts now" button is gone.
+
+### Added
+
+- **A quiet "Not backed up" caption** on the status bar while your notes are on this computer alone, and "Backup failed" if the last automatic backup did not work. Either opens the Backup and sync window; neither shows when all is well.
+
 ## [0.30.1] "Plain Stitch" — 2026-12-05 — Print keeps text as text, on the suite's shared print window
 
 ### Changed

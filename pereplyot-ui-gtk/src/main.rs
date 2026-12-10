@@ -27,6 +27,7 @@ mod sample;
 mod search_helper;
 mod search_index;
 mod sync_folder;
+mod sync_places;
 mod thumbnail;
 mod ui;
 

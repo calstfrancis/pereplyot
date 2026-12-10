@@ -1544,7 +1544,7 @@ run_backup_case() {
     xdotool key Return
     sleep 1.5
     screenshot "$WORK/backup-window.png"
-    check "backup: the Backup window opens from the palette" "$([ -n "$(xdotool search --onlyvisible --name '^Backup$' 2>/dev/null)" ] && echo 1 || echo 0)"
+    check "backup: the Backup window opens from the palette" "$([ -n "$(xdotool search --onlyvisible --name '^Backup and sync$' 2>/dev/null)" ] && echo 1 || echo 0)"
     stop_app
 }
 

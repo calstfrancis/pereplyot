@@ -155,8 +155,7 @@ pub fn build(widgets: &Rc<Widgets>) -> gtk4::Popover {
     );
     activate_row(widgets, &rows, &popover, "Review…", "win.review");
     rows.append(&popover_separator());
-    activate_row(widgets, &rows, &popover, "Backup…", "win.backup");
-    activate_row(widgets, &rows, &popover, "Sync folder…", "win.sync-folder");
+    activate_row(widgets, &rows, &popover, "Backup and sync…", "win.backup");
     activate_row(
         widgets,
         &rows,

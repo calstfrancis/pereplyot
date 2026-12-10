@@ -11,7 +11,6 @@ pub mod resurface;
 pub mod review;
 pub mod search_page;
 pub mod styles;
-pub mod sync;
 pub mod welcome;
 pub mod window;
 

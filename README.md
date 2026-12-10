@@ -25,11 +25,12 @@ matches.
   under `versions/<hash>/` when a session first changes them, then at most hourly, and before every
   bulk edit or restore — the newest 20 plus one a day for 90 days. Any of them can be restored, and
   restoring keeps the replaced notes as a version too.
-- **Backup** (menu → *Backup…*): once a day, everything under the data folder that matters (notes,
-  bookmarks and reading places, notebooks, the Library, earlier versions) is copied as plain files
-  to a folder you choose — point it at a synced folder or a backup drive to get it off the computer.
-  The newest 14 are kept. *Restore from a backup…* only adds what is missing here; nothing is
-  removed or overwritten. Notes for documents opened from Kartoteka or Sputnik live in those apps'
+- **Backup** (menu → *Backup and sync…*): choose a place once — the window lists the Nextcloud,
+  Dropbox, Syncthing and other sync folders it finds, or "Another folder or drive…" — and every day
+  everything under the data folder that matters (notes, bookmarks and reading places, notebooks,
+  the Library, earlier versions) is copied there as plain files. The newest 14 are kept. *Restore…*
+  takes the newest backup and only adds what is missing here; nothing is removed or overwritten.
+  The status bar says "Not backed up" until a place is chosen. Notes for documents opened from Kartoteka or Sputnik live in those apps'
   vaults and are backed up with them.
 
 ## Status
@@ -85,8 +86,8 @@ What it does today, in brief:
 - **Writing.** A synthesis matrix (sources against your questions, with the gaps showing), an annotated bibliography
   built from your summaries and marks, and a notebook you can reorder.
 - **Remembering.** Opt-in spaced review of what you tag `#remember` (FSRS-4.5, in files of its own).
-- **More than one computer.** *Sync folder…* keeps your data in a Syncthing, Nextcloud or Dropbox folder and merges
-  the conflict copies they leave, keeping every mark.
+- **More than one computer.** *Backup and sync…* keeps your data in a Syncthing, Nextcloud or Dropbox folder (one
+  click; Pereplyot reopens itself) and merges the conflict copies they leave on its own, keeping every mark.
 - *Look up…* on a selection opens a web search you configured (`lookup_templates` in `~/.config/pereplyot/config.json`);
   the Welcome window offers a sample document.
 
