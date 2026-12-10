@@ -36,6 +36,7 @@ pub(super) fn install_keys(ui: &EpubUi) {
         let notebook_toggle = notebook_toggle.clone();
         let reader = reader.clone();
         let zoom_in_key = zoom_in_button.clone();
+        let mark_selection = ui.mark_selection.clone();
         let zoom_out_key = zoom_out_button.clone();
         crate::reader_host::set_tab_key_handler(reader_tab, move |keyval, modifiers| {
             if (keyval == gdk::Key::z || keyval == gdk::Key::Z)
@@ -94,6 +95,19 @@ pub(super) fn install_keys(ui: &EpubUi) {
             {
                 command_palette::open(&ui_for_palette);
                 return glib::Propagation::Stop;
+            }
+            if modifiers.is_empty() {
+                let index = match keyval {
+                    gdk::Key::_1 => Some(0),
+                    gdk::Key::_2 => Some(1),
+                    gdk::Key::_3 => Some(2),
+                    gdk::Key::_4 => Some(3),
+                    _ => None,
+                };
+                if let Some(i) = index {
+                    mark_selection(i);
+                    return glib::Propagation::Stop;
+                }
             }
             if modifiers.is_empty() && matches!(keyval, gdk::Key::n | gdk::Key::N) {
                 notebook_toggle.set_active(!notebook_toggle.is_active());

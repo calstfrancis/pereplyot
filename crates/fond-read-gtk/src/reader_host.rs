@@ -243,25 +243,6 @@ fn wire_host(host: &gtk4::Window, set_content: impl FnOnce(&adw::ToolbarView)) -
         header.pack_end(&main_menu(&popover, &tab_view));
     }
 
-    let fullscreen_button = gtk4::Button::from_icon_name("view-fullscreen-symbolic");
-    fullscreen_button.add_css_class("flat");
-    fullscreen_button.set_tooltip_text(Some("Fullscreen (F11)"));
-    {
-        let host_for_click = host.clone();
-        let button = fullscreen_button.clone();
-        fullscreen_button.connect_clicked(move |_| toggle_fullscreen(host_for_click.upcast_ref()));
-        host.connect_fullscreened_notify(move |w| {
-            if w.is_fullscreen() {
-                button.set_icon_name("view-restore-symbolic");
-                button.set_tooltip_text(Some("Leave fullscreen (F11)"));
-            } else {
-                button.set_icon_name("view-fullscreen-symbolic");
-                button.set_tooltip_text(Some("Fullscreen (F11)"));
-            }
-        });
-    }
-    header.pack_end(&fullscreen_button);
-
     // The currently-selected tab's own controls (sidebar/undo/redo, document title, and its
     // end-of-header cluster) — each reader hands these to `set_tab_header` instead of
     // packing them into a nested `HeaderBar` of its own, so there is exactly one header row
@@ -273,8 +254,8 @@ fn wire_host(host: &gtk4::Window, set_content: impl FnOnce(&adw::ToolbarView)) -
     let header_end = gtk4::Box::new(gtk4::Orientation::Horizontal, 6);
     header.pack_start(&header_start);
     header.set_title_widget(Some(&header_title));
-    // Packed after fullscreen above, so (pack_end's reversed order) it lands just
-    // left of it — window-level controls stay outermost, tab controls stay inward.
+    // Packed after the ≡ menu above, so (pack_end's reversed order) it lands just left of it:
+    // the window-level menu stays outermost, tab controls inward.
     header.pack_end(&header_end);
     let header_slots = HeaderSlots {
         start: header_start,

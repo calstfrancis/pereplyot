@@ -269,6 +269,17 @@ passing by accident). Full run: all passed.
 - EPUB marking switches to the PDF's palette (`A 1 2 3 4` + style), replacing its mode dropdown +
   Apply (D4).
 
+**Code done 2026-12-10.** The generic View rows (page colours, panels, fullscreen,
+the rebuild-on-open menu button) moved to the crate-level `view_menu.rs`; `pdf/view_menu.rs` and
+the new `epub/view_menu.rs` add their own layout rows. EPUB marking: `palette_widget(true, …)` plus a
+style drop-down of the first three kinds (insensitive on **A**); `install_selection_popover`, after
+its existing empty-selection check, marks at once when a colour is chosen and otherwise shows the
+popover as before, so a plain click (a link, a note reference) never marks or toasts. Keys 1–4
+call `EpubUi::mark_selection` (`apply_mark` already says "Select some text first" when there is
+none), which replaces Apply as the keyboard route. Status bar: Cite, Pages, Notes, Notebook (named
+toggles, Pages too), Aa. The moon `tone_button` is unused now (View → Page colours), and the host's
+Fullscreen button is gone from both readers.
+
 ### Phase 7 — Accessibility pass
 - Every icon-only button gets `accessible::Property::Label`; a unit test walks the built reader
   and fails on any unnamed `Button`/`ToggleButton`/`MenuButton`.

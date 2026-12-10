@@ -3,70 +3,11 @@
 //! on the same state.
 
 use super::*;
-use crate::typography::ReadingTheme;
-
-fn heading(rows: &gtk4::Box, text: &str) {
-    let label = gtk4::Label::new(Some(text));
-    label.add_css_class("dim-label");
-    label.add_css_class("caption-heading");
-    label.set_xalign(0.0);
-    label.set_margin_start(6);
-    label.set_margin_top(4);
-    rows.append(&label);
-}
-
-fn radio(
-    rows: &gtk4::Box,
-    popover: &gtk4::Popover,
-    group: Option<&gtk4::CheckButton>,
-    label: &str,
-    active: bool,
-    run: impl Fn() + 'static,
-) -> gtk4::CheckButton {
-    let check = gtk4::CheckButton::with_label(label);
-    check.set_group(group);
-    check.set_active(active);
-    check.set_margin_start(4);
-    let popover = popover.clone();
-    check.connect_toggled(move |c| {
-        if c.is_active() {
-            popover.popdown();
-            run();
-        }
-    });
-    rows.append(&check);
-    check
-}
-
-fn row(
-    rows: &gtk4::Box,
-    popover: &gtk4::Popover,
-    label: &str,
-    sensitive: bool,
-    run: impl Fn() + 'static,
-) -> gtk4::Button {
-    let button = popover_button(label, false);
-    button.set_sensitive(sensitive);
-    let popover = popover.clone();
-    button.connect_clicked(move |_| {
-        popover.popdown();
-        run();
-    });
-    rows.append(&button);
-    button
-}
-
-fn separator(rows: &gtk4::Box) {
-    let sep = gtk4::Separator::new(Orientation::Horizontal);
-    sep.set_margin_top(4);
-    sep.set_margin_bottom(4);
-    rows.append(&sep);
-}
+use crate::view_menu::{
+    fullscreen, heading, menu_button, page_colours, panels, radio, row, separator,
+};
 
 fn fill(ui: &PdfUi, rows: &gtk4::Box, popover: &gtk4::Popover) {
-    while let Some(child) = rows.first_child() {
-        rows.remove(&child);
-    }
     let (text, two, continuous) = (
         ui.text_toggle.clone(),
         ui.two_page_toggle.clone(),
@@ -128,26 +69,7 @@ fn fill(ui: &PdfUi, rows: &gtk4::Box, popover: &gtk4::Popover) {
     });
 
     separator(rows);
-    heading(rows, "Page colours");
-    let theme = crate::typography::shared().get().theme;
-    let mut group: Option<gtk4::CheckButton> = None;
-    for (label, choice) in [
-        ("Normal", ReadingTheme::Light),
-        ("Dark", ReadingTheme::Dark),
-        ("Sepia", ReadingTheme::Sepia),
-    ] {
-        let check = radio(
-            rows,
-            popover,
-            group.as_ref(),
-            label,
-            theme == choice,
-            move || {
-                crate::typography::shared().update(|t| t.theme = choice);
-            },
-        );
-        group.get_or_insert(check);
-    }
+    page_colours(rows, popover);
     let rotate = ui.rotate_button.clone();
     let sensitive = rotate.is_sensitive() && !text.is_active();
     let tip = if text.is_active() {
@@ -161,27 +83,13 @@ fn fill(ui: &PdfUi, rows: &gtk4::Box, popover: &gtk4::Popover) {
     .set_tooltip_text(tip.as_deref());
 
     separator(rows);
-    heading(rows, "Panels");
-    for p in crate::posture::Posture::ALL {
-        let (notes, notebook, sidebar) = (
-            ui.notes_toggle.clone(),
-            ui.notebook_toggle.clone(),
-            ui.sidebar_toggle.clone(),
-        );
-        let label = match p {
-            crate::posture::Posture::Read => "Just the page",
-            crate::posture::Posture::Study => "Page and notes",
-            crate::posture::Posture::Synthesise => "Page, notes and notebook",
-        };
-        row(rows, popover, label, true, move || {
-            let (n, b) = p.panes();
-            if p == crate::posture::Posture::Read {
-                sidebar.set_active(false);
-            }
-            notes.set_active(n);
-            notebook.set_active(b);
-        });
-    }
+    panels(
+        rows,
+        popover,
+        &ui.notes_toggle,
+        &ui.notebook_toggle,
+        &ui.sidebar_toggle,
+    );
     let side = ui.split_side_button.clone();
     row(
         rows,
@@ -200,35 +108,14 @@ fn fill(ui: &PdfUi, rows: &gtk4::Box, popover: &gtk4::Popover) {
     );
 
     separator(rows);
-    let window = ui.reader_window.clone();
-    let fullscreen = if window.get().is_fullscreen() {
-        "Leave fullscreen (F11)"
-    } else {
-        "Fullscreen (F11)"
-    };
-    row(rows, popover, fullscreen, true, move || {
-        crate::reader_host::toggle_fullscreen(&window.get())
-    });
+    fullscreen(rows, popover, &ui.reader_window);
 }
 
 /// The header's View ▾ button.
 pub(super) fn build_view_menu(ui: &PdfUi) -> gtk4::MenuButton {
-    let button = gtk4::MenuButton::new();
-    button.set_label("View");
-    button.set_always_show_arrow(true);
-    button.add_css_class("flat");
-    button.set_tooltip_text(Some(
-        "Page layout, zoom, page colours, panels, split view, fullscreen",
-    ));
-    let rows = gtk4::Box::new(Orientation::Vertical, 2);
-    rows.set_margin_top(6);
-    rows.set_margin_bottom(6);
-    rows.set_margin_start(6);
-    rows.set_margin_end(6);
-    let popover = gtk4::Popover::new();
-    popover.set_child(Some(&rows));
     let ui = ui.clone();
-    popover.connect_show(move |p| fill(&ui, &rows, p));
-    button.set_popover(Some(&popover));
-    button
+    menu_button(
+        "Page layout, zoom, page colours, panels, split view, fullscreen",
+        move |rows, popover| fill(&ui, rows, popover),
+    )
 }

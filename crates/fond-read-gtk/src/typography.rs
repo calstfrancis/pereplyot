@@ -89,33 +89,6 @@ impl ReadingTheme {
             ReadingTheme::Sepia => ReadingTheme::Light,
         }
     }
-
-    pub fn tooltip(self) -> &'static str {
-        match self {
-            ReadingTheme::Light => "Page colours: normal (click for dark)",
-            ReadingTheme::Dark => "Page colours: dark (click for sepia)",
-            ReadingTheme::Sepia => "Page colours: sepia (click for normal)",
-        }
-    }
-}
-
-/// The status-bar button that cycles the reading theme (normal, dark, sepia) for the readers
-/// that have no page image of their own to recolour.
-pub fn tone_button() -> gtk4::ToggleButton {
-    let button = gtk4::ToggleButton::new();
-    button.set_icon_name("weather-clear-night-symbolic");
-    button.add_css_class("flat");
-    button.connect_clicked(|_| {
-        shared().update(|t| t.theme = t.theme.next());
-    });
-    let weak = button.downgrade();
-    shared().watch(move |t| {
-        if let Some(button) = weak.upgrade() {
-            button.set_active(t.theme != ReadingTheme::Light);
-            button.set_tooltip_text(Some(t.theme.tooltip()));
-        }
-    });
-    button
 }
 
 impl Typography {

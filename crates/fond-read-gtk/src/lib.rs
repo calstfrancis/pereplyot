@@ -61,6 +61,7 @@ mod style;
 pub use style::ensure_public as install_styles;
 pub mod typography;
 pub mod versions;
+mod view_menu;
 
 const PAGE_LABEL_KEY: &str = "page_label";
 

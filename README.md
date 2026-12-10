@@ -45,7 +45,9 @@ What it does today, in brief:
   and Sputnik, a Notes tab that searches every annotation across documents, and a text index over
   everything you have opened. Tabs that drag out into their own windows; password-protected PDFs.
 - **Reading.** Continuous, facing-pages and split views, all in the header's **View** menu with
-  zoom, page colours and the panel layouts; the status bar names the panels you turn on (Reading,
+  zoom, page colours and the panel layouts (an EPUB's View menu has scrolling or pages and its text
+  size); marking works the same in both: **A** selects, a colour (1–4) marks each selection at once
+  in the chosen style, and 1–4 marks a selection made with the keyboard; the status bar names the panels you turn on (Reading,
   Notes, Notebook) and shows the zoom as a percentage; **Reading mode** re-sets a PDF as
   restylable text with printed page numbers in the margin and footnotes beside the lines that cite
   them; Tesseract OCR for scans (English bundled; other languages are `.traineddata` files you

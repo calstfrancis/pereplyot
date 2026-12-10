@@ -39,4 +39,6 @@ pub(super) struct EpubUi {
     pub(super) paged_toggle: gtk4::ToggleButton,
     pub(super) hash: String,
     pub(super) toc: Vec<fond_doc::TocEntry>,
+    /// Mark the selection in palette colour `i`, in the style the drop-down picks.
+    pub(super) mark_selection: Rc<dyn Fn(usize)>,
 }

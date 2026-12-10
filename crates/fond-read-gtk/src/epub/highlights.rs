@@ -746,6 +746,7 @@ pub(super) fn build_apply_mark(
 
 /// Select first, then mark: when the pointer is released over a selection, offer the same
 /// actions as the PDF reader's selection popover.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn install_selection_popover(
     host: &Rc<dyn ReaderHost>,
     reader: &Rc<RefCell<EpubReaderState>>,
@@ -753,9 +754,13 @@ pub(super) fn install_selection_popover(
     apply_mark: &EpubMarkFn,
     reader_window: &crate::reader_host::HostWindow,
     title: &str,
+    palette_choice: &Rc<Cell<Option<usize>>>,
+    mark_selection: &Rc<dyn Fn(usize)>,
 ) {
     let title = title.to_string();
     {
+        let palette_choice = palette_choice.clone();
+        let mark_selection = mark_selection.clone();
         // Only watches the button: a gesture here (it was a `GestureDrag`) can take the pointer
         // sequence away from the page mid-drag, which cut a selection off after a letter or a
         // line. A legacy controller never claims anything.
@@ -794,6 +799,8 @@ pub(super) fn install_selection_popover(
             let apply_mark = apply_mark.clone();
             let reader_window = reader_window.clone();
             let title = title.clone();
+            let palette_choice = palette_choice.clone();
+            let mark_selection = mark_selection.clone();
             glib::timeout_add_local_once(std::time::Duration::from_millis(80), move || {
                 let view_for_popover = view.clone();
                 view.evaluate_javascript(
@@ -813,6 +820,10 @@ pub(super) fn install_selection_popover(
                         else {
                             return;
                         };
+                        if let Some(i) = palette_choice.get() {
+                            mark_selection(i);
+                            return;
+                        }
                         let (chapter_number, page) = {
                             let r = reader.borrow();
                             let chapter = r.spine.get(r.index).cloned().unwrap_or_default();

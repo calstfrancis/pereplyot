@@ -5,9 +5,10 @@ pub(super) struct HeaderParts {
     pub(super) notes_toggle: gtk4::ToggleButton,
     pub(super) undo_button: gtk4::Button,
     pub(super) redo_button: gtk4::Button,
-    pub(super) mode_drop: gtk4::DropDown,
-    pub(super) palette_choice: Rc<Cell<usize>>,
-    pub(super) apply_button: gtk4::Button,
+    pub(super) style_drop: gtk4::DropDown,
+    pub(super) palette_choice: Rc<Cell<Option<usize>>>,
+    pub(super) mode_change: crate::RebuildCell,
+    pub(super) typography_button: gtk4::MenuButton,
     pub(super) zoom_out_button: gtk4::Button,
     pub(super) zoom_in_button: gtk4::Button,
     pub(super) export_button: gtk4::Button,
@@ -25,9 +26,7 @@ pub(super) fn build_header(
     let web_view = web_view.clone();
     // Sidebar toggles (Contents; Notes) — persistent Paned sidebar, not popovers, matching
     // the PDF reader's own house sidebar style (see `show_pdf_reader`'s
-    // `sidebar_toggle`/`notes_toggle` pair, and CLAUDE.md's UI standard). `Apply`/mode/
-    // colour stay at the end of the header, same relative position "Highlight" used to
-    // occupy. Contents is always shown, even when the EPUB has no TOC — disabled with an
+    // `sidebar_toggle`/`notes_toggle` pair, and CLAUDE.md's UI standard). Contents is always shown, even when the EPUB has no TOC — disabled with an
     // explanatory tooltip rather than omitted entirely, matching the PDF reader's own fix
     // for the same discoverability problem (a permanently-hidden button was mistaken for a
     // removed one).
@@ -48,8 +47,8 @@ pub(super) fn build_header(
         sidebar_toggle.set_tooltip_text(Some("Show the table of contents"));
     }
     let notes_toggle = gtk4::ToggleButton::new();
-    notes_toggle.set_icon_name("view-list-symbolic");
-    notes_toggle.set_tooltip_text(Some("Show notes and highlights"));
+    crate::named_toggle(&notes_toggle, "Notes");
+    notes_toggle.set_tooltip_text(Some("Notes and highlights, in a panel beside the book"));
 
     // Undo/redo: same snapshot-based idiom as the PDF reader (see `EpubReaderState`'s
     // `undo_stack`/`redo_stack` and `push_epub_undo_snapshot`).
@@ -60,18 +59,24 @@ pub(super) fn build_header(
     redo_button.set_tooltip_text(Some("Redo (Ctrl+Shift+Z)"));
     redo_button.set_sensitive(false);
 
-    let mode_labels: Vec<&str> = MARK_KIND_OPTIONS[..3].iter().map(|(l, _)| *l).collect();
-    let mode_drop = gtk4::DropDown::from_strings(&mode_labels);
-    mode_drop.set_tooltip_text(Some("What kind of mark to apply to the selection"));
-    let palette_choice: Rc<Cell<usize>> = Rc::new(Cell::new(0));
+    // The PDF reader's palette: A selects text (and offers what to do with it); a colour makes
+    // each selection a mark at once, of the kind the style drop-down picks.
+    let style_labels: Vec<&str> = MARK_KIND_OPTIONS[..3].iter().map(|(l, _)| *l).collect();
+    let style_drop = gtk4::DropDown::from_strings(&style_labels);
+    style_drop.set_tooltip_text(Some("What kind of mark a selection makes"));
+    style_drop.set_sensitive(false);
+    let palette_choice: Rc<Cell<Option<usize>>> = Rc::new(Cell::new(None));
+    let mode_change: crate::RebuildCell = Rc::new(RefCell::new(None));
     let palette = {
         let palette_choice = palette_choice.clone();
-        crate::palette::palette_widget(false, Some(0), move |choice| {
-            palette_choice.set(choice.unwrap_or(0));
+        let mode_change = mode_change.clone();
+        crate::palette::palette_widget(true, None, move |choice| {
+            palette_choice.set(choice);
+            if let Some(f) = mode_change.borrow().as_ref() {
+                f();
+            }
         })
     };
-    let apply_button = gtk4::Button::with_label("Apply");
-    apply_button.set_tooltip_text(Some("Mark the selected text"));
 
     // Size, font, theme, spacing and column width come from the shared reading typography (the
     // same panel and saved settings as the PDF Reading mode). The text-size buttons and
@@ -115,9 +120,9 @@ pub(super) fn build_header(
     popout_button.set_tooltip_text(Some("Open in a new window"));
 
     // Visual order, left to right, in the shared host header: Contents, Search, Undo, Redo
-    // (start) … chapter nav (centre) … typography, colour palette, Mode, Apply, Notes (end);
-    // text size, export and new window are rows in the window's ≡ menu — unchanged from when these lived in
-    // this tab's own `HeaderBar`, just built as plain boxes now and handed to
+    // (start) … chapter nav (centre) … View, colour palette, mark style (end, View prepended
+    // in `mod.rs`); export and new window are rows in the window's ≡ menu. Built as plain boxes
+    // and handed to
     // `reader_host::set_tab_header` below instead of packed directly (see the comment above
     // `let prev` for why).
     let header_start = gtk4::Box::new(Orientation::Horizontal, 6);
@@ -126,20 +131,18 @@ pub(super) fn build_header(
     header_start.append(&undo_button);
     header_start.append(&redo_button);
     let header_end = gtk4::Box::new(Orientation::Horizontal, 6);
-    header_end.append(&typography_button);
     header_end.append(&palette);
-    header_end.append(&mode_drop);
-    header_end.append(&apply_button);
-    header_end.append(&notes_toggle);
+    header_end.append(&style_drop);
 
     HeaderParts {
         sidebar_toggle,
         notes_toggle,
         undo_button,
         redo_button,
-        mode_drop,
+        style_drop,
         palette_choice,
-        apply_button,
+        mode_change,
+        typography_button,
         zoom_out_button,
         zoom_in_button,
         export_button,

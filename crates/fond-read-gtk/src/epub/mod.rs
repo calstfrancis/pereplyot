@@ -31,6 +31,7 @@ mod page_label;
 mod paged;
 pub(crate) mod pages;
 mod undo_redo;
+mod view_menu;
 mod web_view_setup;
 use web_view_setup::*;
 mod layout;
@@ -174,6 +175,14 @@ pub fn show_epub_reader(
     });
 }
 
+/// The kind of mark the style drop-down picks.
+fn style_kind(drop: &gtk4::DropDown) -> fond_annot::AnnotationKind {
+    MARK_KIND_OPTIONS
+        .get(drop.selected() as usize)
+        .map(|(_, k)| *k)
+        .unwrap_or(fond_annot::AnnotationKind::Highlight)
+}
+
 /// The rest of opening an EPUB once its contents are unpacked.
 #[allow(clippy::too_many_arguments)]
 fn show_epub_reader_prepared(
@@ -299,9 +308,10 @@ fn show_epub_reader_prepared(
         notes_toggle,
         undo_button,
         redo_button,
-        mode_drop,
+        style_drop,
         palette_choice,
-        apply_button,
+        mode_change,
+        typography_button,
         zoom_out_button,
         zoom_in_button,
         export_button,
@@ -309,6 +319,26 @@ fn show_epub_reader_prepared(
         header_start,
         header_end,
     } = header::build_header(has_toc, &search_toggle, &web_view);
+    {
+        let (hint, style_drop_for_mode, palette_choice) =
+            (hint.clone(), style_drop.clone(), palette_choice.clone());
+        let apply_mode: Rc<dyn Fn()> = Rc::new(move || {
+            let choice = palette_choice.get();
+            style_drop_for_mode.set_sensitive(choice.is_some());
+            hint.set_text(match choice.map(|_| style_kind(&style_drop_for_mode)) {
+                None => "Select text, then choose a colour (1–4) or action",
+                Some(fond_annot::AnnotationKind::Underline) => "Select text to underline it",
+                Some(fond_annot::AnnotationKind::Strikeout) => "Select text to strike it out",
+                Some(_) => "Select text to highlight it",
+            });
+        });
+        {
+            let apply_mode = apply_mode.clone();
+            style_drop.connect_selected_notify(move |_| apply_mode());
+        }
+        apply_mode();
+        *mode_change.borrow_mut() = Some(apply_mode);
+    }
     // Contents sidebar — always built, even for an EPUB with no TOC (an empty, unreachable
     // panel behind a disabled toggle, per the doc comment above).
     let contents_scroll = build_contents_sidebar(
@@ -429,11 +459,7 @@ fn show_epub_reader_prepared(
         &pending_scroll_percent,
     );
     let notebook_toggle = gtk4::ToggleButton::new();
-    notebook_toggle.add_css_class("flat");
-    crate::set_icon_with_fallback(
-        &notebook_toggle,
-        &["accessories-text-editor-symbolic", "document-edit-symbolic"],
-    );
+    crate::named_toggle(&notebook_toggle, "Notebook");
     notebook_toggle.set_tooltip_text(Some(
         "Notebook (N) — a page of your own writing beside the book; drag highlights from the \
          Notes list into it and they keep their source and page",
@@ -452,8 +478,9 @@ fn show_epub_reader_prepared(
             cite_slot.clone().upcast(),
             paged.toggle.clone().upcast(),
             paged.spread.clone().upcast(),
+            notes_toggle.clone().upcast(),
             notebook_toggle.clone().upcast(),
-            crate::typography::tone_button().upcast(),
+            typography_button.clone().upcast(),
         ],
     );
     crate::notebook_ui::bind_toggle(&notebook_toggle, &notebook_paned);
@@ -463,11 +490,7 @@ fn show_epub_reader_prepared(
     crate::set_document_menu(
         &reader_tab,
         host,
-        vec![
-            ("Smaller text", zoom_out_button.clone()),
-            ("Larger text", zoom_in_button.clone()),
-            ("Export notes & highlights…", export_button.clone()),
-        ],
+        vec![("Export notes & highlights…", export_button.clone())],
         &popout_button,
     );
     {
@@ -500,7 +523,7 @@ fn show_epub_reader_prepared(
     crate::label_icon_buttons(&header_start);
     crate::label_icon_buttons(&header_end);
     crate::label_icon_buttons(&nav);
-    crate::reader_host::set_tab_header(&reader_tab, header_start, nav, header_end);
+    crate::reader_host::set_tab_header(&reader_tab, header_start, nav, header_end.clone());
 
     {
         let window = window.clone();
@@ -525,7 +548,18 @@ fn show_epub_reader_prepared(
     let (epub_undo, epub_redo) =
         undo_redo::build_undo_redo(host, &reader, &undo_button, &redo_button);
 
+    let apply_mark = build_apply_mark(host, &reader, &web_view);
+    let mark_selection: Rc<dyn Fn(usize)> = {
+        let (apply_mark, style_drop) = (apply_mark.clone(), style_drop.clone());
+        Rc::new(move |i| {
+            let color = crate::palette::HIGHLIGHT_COLORS
+                .get(i)
+                .map(|c| c.hex.to_string());
+            apply_mark(style_kind(&style_drop), color, None);
+        })
+    };
     let ui = ui::EpubUi {
+        mark_selection: mark_selection.clone(),
         title: title.to_string(),
         host: host.clone(),
         reader: reader.clone(),
@@ -621,6 +655,7 @@ fn show_epub_reader_prepared(
         );
     }
     keys::install_keys(&ui);
+    header_end.prepend(&view_menu::build_view_menu(&ui));
     toggles::install_sidebar_toggles(&ui);
 
     chapter_load::install_chapter_load(
@@ -641,24 +676,16 @@ fn show_epub_reader_prepared(
         start_index,
     );
 
-    let apply_mark = build_apply_mark(host, &reader, &web_view);
-    {
-        let apply_mark = apply_mark.clone();
-        let mode_drop = mode_drop.clone();
-        let palette_choice = palette_choice.clone();
-        apply_button.connect_clicked(move |_| {
-            let kind = MARK_KIND_OPTIONS
-                .get(mode_drop.selected() as usize)
-                .map(|(_, k)| *k)
-                .unwrap_or(fond_annot::AnnotationKind::Highlight);
-            let color = crate::palette::HIGHLIGHT_COLORS
-                .get(palette_choice.get())
-                .map(|c| c.hex.to_string());
-            apply_mark(kind, color, None);
-        });
-    }
-
-    install_selection_popover(host, &reader, &web_view, &apply_mark, &reader_window, title);
+    install_selection_popover(
+        host,
+        &reader,
+        &web_view,
+        &apply_mark,
+        &reader_window,
+        title,
+        &palette_choice,
+        &mark_selection,
+    );
 
     session::install_progress_saving(host, hash, &reader, &web_view, &reader_tab, start_percent);
 

@@ -153,8 +153,7 @@ pub(super) fn build(
     pending_percent: &Rc<RefCell<Option<u8>>>,
 ) -> PagedParts {
     let toggle = gtk4::ToggleButton::new();
-    toggle.add_css_class("flat");
-    toggle.set_label("Pages");
+    crate::named_toggle(&toggle, "Pages");
     toggle.set_tooltip_text(Some(
         "Paginated — turn pages instead of scrolling (arrow keys, Space, the wheel, a click in the \
          outer tenth of either side); two columns \
