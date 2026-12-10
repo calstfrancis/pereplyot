@@ -246,6 +246,24 @@ it with the window.
 - Zoom percentage button replaces Fit width / Fit page.
 - Postures appear in View; Ctrl+K keeps them too.
 
+**Code done 2026-12-10, PDF only (the EPUB is Phase 6).** `pdf/view_menu.rs` builds
+the menu afresh on each open: Page layout radios driving the unparented `continuous_toggle` /
+`two_page_toggle` / `text_toggle`; Zoom (fit width, fit page); Page colours radios
+(`typography::shared().theme`, replacing the cycling sun button); Rotate (greyed, with the reason
+as its tooltip, outside single page); Panels as plain words ("Just the page", "Page and notes",
+"Page, notes and notebook"; the posture names stay in Ctrl+K); split view (moved out of ≡); and
+Fullscreen via the now-public `reader_host::toggle_fullscreen`. `named_toggle()` in `lib.rs` makes
+Reading, Notes and Notebook bold-when-on named toggles; the zoom percentage is a `MenuButton`
+whose label `request_zoom` updates. To fit 1000 px, named status-bar buttons get a
+`status-name` class with 6 px side padding, and the percentage drops its arrow. "Actual size"
+became "100%": zoom 1.0 is the reader's 820 px base width, not the page's printed size, so
+"actual size" would be untrue. The header's Fullscreen button stays until Phase 6, since the EPUB
+has no View menu yet.
+Smoke: split goes through View (515,27 → row 502,631); Notes is clicked in the status bar
+(638,791); the EPUB clicks moved for Phase 4's removed ⋮ (page label region 510–555, Export via ≡
+1292,28 → 1235,177, the Notebook toggle at 166,791, which a stale 115 had been missing while still
+passing by accident). Full run: all passed.
+
 ### Phase 6 — EPUB parity
 - EPUB gets the same header, View menu (text size moves there), status bar and Cite button.
 - EPUB marking switches to the PDF's palette (`A 1 2 3 4` + style), replacing its mode dropdown +

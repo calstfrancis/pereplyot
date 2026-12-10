@@ -29,6 +29,7 @@ pub(super) struct PdfUi {
     pub(super) zoom_in: gtk4::Button,
     pub(super) zoom_fit_width: gtk4::Button,
     pub(super) zoom_fit_page: gtk4::Button,
+    pub(super) zoom_menu: gtk4::MenuButton,
     pub(super) rotate_button: gtk4::Button,
     pub(super) invert_button: gtk4::ToggleButton,
     pub(super) note_button: gtk4::Button,

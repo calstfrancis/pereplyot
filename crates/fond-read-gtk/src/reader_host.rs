@@ -199,15 +199,12 @@ impl ReaderTab {
 /// Flip the host window between fullscreen and normal, swapping the header button's icon
 /// and tooltip to match — `adw::Window` (like `gtk4::Window`) tracks fullscreen state itself
 /// via `is_fullscreen`, so this just reads it back rather than keeping a separate bool.
-fn toggle_fullscreen(host: &gtk4::Window, button: &gtk4::Button) {
+/// Fullscreen on or off for a reader window (F11, the header button, View → Fullscreen).
+pub fn toggle_fullscreen(host: &gtk4::Window) {
     if host.is_fullscreen() {
         host.unfullscreen();
-        button.set_icon_name("view-fullscreen-symbolic");
-        button.set_tooltip_text(Some("Fullscreen (F11)"));
     } else {
         host.fullscreen();
-        button.set_icon_name("view-restore-symbolic");
-        button.set_tooltip_text(Some("Leave fullscreen (F11)"));
     }
 }
 
@@ -250,9 +247,18 @@ fn wire_host(host: &gtk4::Window, set_content: impl FnOnce(&adw::ToolbarView)) -
     fullscreen_button.add_css_class("flat");
     fullscreen_button.set_tooltip_text(Some("Fullscreen (F11)"));
     {
-        let host = host.clone();
+        let host_for_click = host.clone();
         let button = fullscreen_button.clone();
-        fullscreen_button.connect_clicked(move |_| toggle_fullscreen(&host, &button));
+        fullscreen_button.connect_clicked(move |_| toggle_fullscreen(host_for_click.upcast_ref()));
+        host.connect_fullscreened_notify(move |w| {
+            if w.is_fullscreen() {
+                button.set_icon_name("view-restore-symbolic");
+                button.set_tooltip_text(Some("Leave fullscreen (F11)"));
+            } else {
+                button.set_icon_name("view-fullscreen-symbolic");
+                button.set_tooltip_text(Some("Fullscreen (F11)"));
+            }
+        });
     }
     header.pack_end(&fullscreen_button);
 
@@ -281,11 +287,10 @@ fn wire_host(host: &gtk4::Window, set_content: impl FnOnce(&adw::ToolbarView)) -
 
     {
         let host_for_key = host.clone();
-        let button = fullscreen_button.clone();
         let key_controller = gtk4::EventControllerKey::new();
         key_controller.connect_key_pressed(move |_, keyval, _keycode, _modifiers| {
             if keyval == gtk4::gdk::Key::F11 {
-                toggle_fullscreen(&host_for_key, &button);
+                toggle_fullscreen(host_for_key.upcast_ref());
                 return glib::Propagation::Stop;
             }
             glib::Propagation::Proceed

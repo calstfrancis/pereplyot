@@ -12,31 +12,18 @@ pub(super) struct StatusBarParts {
 
 #[allow(clippy::too_many_arguments)]
 pub(super) fn build_status_bar(
-    header_end: &gtk4::Box,
     text_toggle: &gtk4::ToggleButton,
+    notes_toggle: &gtk4::ToggleButton,
     notebook_toggle: &gtk4::ToggleButton,
-    invert_button: &gtk4::ToggleButton,
-    rotate_button: &gtk4::Button,
-    zoom_fit_menu: &gtk4::MenuButton,
+    zoom_menu: &gtk4::MenuButton,
     zoom_in: &gtk4::Button,
     zoom_out: &gtk4::Button,
-    notes_toggle: &gtk4::ToggleButton,
     nav: &gtk4::Box,
 ) -> StatusBarParts {
-    let notes_toggle = notes_toggle.clone();
     let nav = nav.clone();
-    let header_end = header_end.clone();
-    let text_toggle = text_toggle.clone();
-    let notebook_toggle = notebook_toggle.clone();
-    let invert_button = invert_button.clone();
-    let rotate_button = rotate_button.clone();
-    let zoom_fit_menu = zoom_fit_menu.clone();
-    let zoom_in = zoom_in.clone();
-    let zoom_out = zoom_out.clone();
-    header_end.append(&notes_toggle);
 
     // Status bar (house style, same classes as the main window's): page nav and search on
-    // the left/middle, rotate/invert/zoom on the right, the reader-host footer (if the
+    // the left/middle, the named pane toggles and zoom on the right, the reader-host footer (if the
     // embedding app registered one) at the far right. Combines what used to be three
     // separate bottom rows — this tab's own nav+zoom bar, its search bar (previously its own
     // row above the page), and the host window's own footer bar below all of it — into one,
@@ -80,28 +67,15 @@ pub(super) fn build_status_bar(
     typography_button.set_visible(false);
     {
         let typography_button = typography_button.clone();
-        let rotate_button = rotate_button.clone();
-        text_toggle.connect_toggled(move |t| {
-            typography_button.set_visible(t.is_active());
-            rotate_button.set_visible(!t.is_active());
-            if let Some(label) = t.child().and_then(|c| c.downcast::<gtk4::Label>().ok()) {
-                let text = if t.is_active() {
-                    "<b>Reading</b>"
-                } else {
-                    "Reading"
-                };
-                label.set_markup(text);
-            }
-        });
+        text_toggle.connect_toggled(move |t| typography_button.set_visible(t.is_active()));
     }
-    statusbar.append(&text_toggle);
-    statusbar.append(&notebook_toggle);
+    statusbar.append(text_toggle);
+    statusbar.append(notes_toggle);
+    statusbar.append(notebook_toggle);
     statusbar.append(&typography_button);
-    statusbar.append(&rotate_button);
-    statusbar.append(&invert_button);
-    statusbar.append(&zoom_fit_menu);
-    statusbar.append(&zoom_out);
-    statusbar.append(&zoom_in);
+    statusbar.append(zoom_out);
+    statusbar.append(zoom_menu);
+    statusbar.append(zoom_in);
     if let Some(footer_widget) = crate::reader_host::host_footer_widget() {
         statusbar.append(&footer_widget);
     }

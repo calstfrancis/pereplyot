@@ -80,6 +80,7 @@ mod split;
 mod text_view;
 mod texture_cache;
 mod ui;
+mod view_menu;
 mod view_modes;
 mod worker;
 mod zoom;
@@ -504,7 +505,7 @@ fn build_reader(
         zoom_in,
         zoom_fit_width,
         zoom_fit_page,
-        zoom_fit_menu,
+        zoom_menu,
         rotate_button,
         invert_button,
         note_button,
@@ -547,15 +548,12 @@ fn build_reader(
         link_back,
         link_forward,
     } = status_bar::build_status_bar(
-        &header_end,
         &text_toggle,
+        &notes_toggle,
         &notebook_toggle,
-        &invert_button,
-        &rotate_button,
-        &zoom_fit_menu,
+        &zoom_menu,
         &zoom_in,
         &zoom_out,
-        &notes_toggle,
         &nav,
     );
     if is_pane {
@@ -617,8 +615,6 @@ fn build_reader(
                 ("Set page numbering…", page_num_button.clone()),
                 ("Export notes…", export_button.clone()),
                 ("Save a copy with annotations…", copy_button.clone()),
-                ("Split view: side by side", split_side_button.clone()),
-                ("Split view: top and bottom", split_stack_button.clone()),
             ],
             &popout_button,
         );
@@ -813,6 +809,7 @@ fn build_reader(
         zoom_in: zoom_in.clone(),
         zoom_fit_width: zoom_fit_width.clone(),
         zoom_fit_page: zoom_fit_page.clone(),
+        zoom_menu: zoom_menu.clone(),
         rotate_button: rotate_button.clone(),
         invert_button: invert_button.clone(),
         note_button: note_button.clone(),
@@ -867,6 +864,9 @@ fn build_reader(
     prev_next::install_prev_next(&ui);
     next_page::install_next_page(&ui);
     zoom::install_zoom(&ui);
+    if !is_pane {
+        header_end.prepend(&view_menu::build_view_menu(&ui));
+    }
     view_modes::install_view_modes(&ui);
     page_entry::install_page_entry(&ui);
     mark_mode::install_mark_mode(&ui);

@@ -46,8 +46,8 @@ pub(super) fn build_header_buttons(
     // on-page markers, and reachable regardless of which page is current. Editing/deleting
     // an individual annotation now happens by right-clicking it on the page itself.
     let notes_toggle = gtk4::ToggleButton::new();
-    notes_toggle.set_icon_name("view-list-symbolic");
-    notes_toggle.set_tooltip_text(Some("Show notes and highlights"));
+    crate::named_toggle(&notes_toggle, "Notes");
+    notes_toggle.set_tooltip_text(Some("Notes and highlights, in a panel beside the page"));
 
     let continuous_toggle = gtk4::ToggleButton::new();
     crate::set_icon_with_fallback(
@@ -67,18 +67,13 @@ pub(super) fn build_header_buttons(
     // Reading mode: the page re-set as clean, restylable text. A named toggle (house style: the
     // label is the function's name, bold when on) that lives in the status bar.
     let text_toggle = gtk4::ToggleButton::new();
-    text_toggle.add_css_class("flat");
-    text_toggle.set_label("Reading");
+    crate::named_toggle(&text_toggle, "Reading");
     text_toggle.set_tooltip_text(Some(
         "Reading mode (T) — the document re-set as text you can restyle: page numbers in the left \
          margin, footnotes in the right; selectable with the keyboard (Shift+arrows, then 1–4 to mark)",
     ));
     let notebook_toggle = gtk4::ToggleButton::new();
-    notebook_toggle.add_css_class("flat");
-    crate::set_icon_with_fallback(
-        &notebook_toggle,
-        &["accessories-text-editor-symbolic", "document-edit-symbolic"],
-    );
+    crate::named_toggle(&notebook_toggle, "Notebook");
     notebook_toggle.set_tooltip_text(Some(
         "Notebook (N) — a page of your own writing beside the document; drag highlights from the \
          Notes list into it and they keep their source and page",
@@ -124,8 +119,6 @@ pub(super) fn build_header_buttons(
     header_start.append(&undo_button);
     header_start.append(&redo_button);
     let header_end = gtk4::Box::new(Orientation::Horizontal, 6);
-    header_end.append(&two_page_toggle);
-    header_end.append(&continuous_toggle);
     header_end.append(&palette);
     header_end.append(&style_drop);
     // Two ways to split the document into a second pane of itself (see `split.rs`); rows in the

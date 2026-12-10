@@ -465,9 +465,9 @@ run_split_case() {
     w="$(reader_window)" || { check "split: reader window opens" 0 "(log: $(head -c 300 "$WORK/app.log"))"; stop_app; return; }
     sleep 2
     xdotool windowfocus "$w" 2>/dev/null
-    xdotool mousemove 812 28 click 1
+    xdotool mousemove 515 27 click 1
     sleep 1
-    xdotool mousemove 798 232 click 1
+    xdotool mousemove 502 631 click 1
     sleep 3
     screenshot "$WORK/split.png"
     local left right
@@ -501,9 +501,9 @@ run_split_case() {
     lbox1="$(python3 "$HERE/text_bands.py" "$WORK/split-zoomed.png" --ink-box 20 90 485 700)"
     rbox1="$(python3 "$HERE/text_bands.py" "$WORK/split-zoomed.png" --ink-box 520 90 985 700)"
     check "split: a key pressed in the second pane acts on that pane alone" "$([ "$rbox1" != "$rbox0" ] && [ "$lbox1" = "$lbox0" ] && echo 1 || echo 0)" "(left '$lbox0' -> '$lbox1', right '$rbox0' -> '$rbox1')"
-    xdotool mousemove 812 28 click 1
+    xdotool mousemove 515 27 click 1
     sleep 1
-    xdotool mousemove 798 232 click 1
+    xdotool mousemove 502 631 click 1
     sleep 1.5
     screenshot "$WORK/split-closed.png"
     local bar_open bar_closed
@@ -549,10 +549,10 @@ except Exception:
     print("")')"
     check "area: the Area tool (A) saves a page rectangle" "$([[ "$saved" == "area 4 ok" ]] && echo 1 || echo 0)" "(got '$saved')"
     xdotool key Escape
-    xdotool mousemove 853 28 click 1
+    xdotool mousemove 638 791 click 1
     sleep 2.5
     screenshot "$WORK/area-card.png"
-    xdotool mousemove 853 28 click 1
+    xdotool mousemove 638 791 click 1
     sleep 0.5
     xdotool mousemove 400 375 click 1
     sleep 1
@@ -689,7 +689,7 @@ run_notebook_case() {
     sleep 1
     xdotool key n
     sleep 1.5
-    xdotool mousemove 853 28 click 1
+    xdotool mousemove 638 791 click 1
     sleep 1.5
     xdotool mousemove 470 157 mousedown 1
     for step in 1 2 3 4 5 6 7 8 9 10 11 12; do
@@ -775,7 +775,7 @@ run_connect_case() {
         xdotool key $((band == 1 ? 1 : 2))
         sleep 1
     done
-    xdotool mousemove 853 28 click 1
+    xdotool mousemove 638 791 click 1
     sleep 1.5
     xdotool mousemove 790 212 click 1
     sleep 1.2
@@ -1037,7 +1037,7 @@ run_scholar_case() {
     xdotool key Escape
     sleep 0.5
     local nav
-    nav="$(python3 "$HERE/text_bands.py" "$WORK/sc-0.png" --ink-in 481 15 526 40)"
+    nav="$(python3 "$HERE/text_bands.py" "$WORK/sc-0.png" --ink-in 510 15 555 40)"
     check "scholar: the printed page from the book's page list is shown (p. 41)" "$([ "${nav:-0}" -gt 60 ] && echo 1 || echo 0)" "(ink in the page label: $nav)"
     xdotool mousemove 286 201 mousedown 1 mousemove 600 201 mousemove 968 201 mouseup 1
     sleep 1
@@ -1141,11 +1141,11 @@ run_pages_case() {
     xdotool key space
     sleep 2.5
     screenshot "$WORK/pg-3.png"
-    check "pages: past the last page it goes on to the next chapter, and the printed page moves on" "$([ "$(same_region "$WORK/pg-2.png" "$WORK/pg-3.png" 440 15 50 26)" = 0 ] && echo 1 || echo 0)"
+    check "pages: past the last page it goes on to the next chapter, and the printed page moves on" "$([ "$(same_region "$WORK/pg-2.png" "$WORK/pg-3.png" 505 15 50 26)" = 0 ] && echo 1 || echo 0)"
     xdotool key shift+space
     sleep 2.5
     screenshot "$WORK/pg-4.png"
-    check "pages: Shift+Space from the top of a chapter lands on the last page of the one before" "$([ "$(same_region "$WORK/pg-2.png" "$WORK/pg-4.png" 90 780 50 22)" = 1 ] && [ "$(same_region "$WORK/pg-2.png" "$WORK/pg-4.png" 440 15 50 26)" = 1 ] && echo 1 || echo 0)"
+    check "pages: Shift+Space from the top of a chapter lands on the last page of the one before" "$([ "$(same_region "$WORK/pg-2.png" "$WORK/pg-4.png" 90 780 50 22)" = 1 ] && [ "$(same_region "$WORK/pg-2.png" "$WORK/pg-4.png" 505 15 50 26)" = 1 ] && echo 1 || echo 0)"
     stop_app
     start_app "$FX/scholar.epub" keep
     reader_window >/dev/null
@@ -1171,7 +1171,7 @@ run_epubnotes_case() {
     screenshot "$WORK/en-0.png"
     xdotool mousemove 1292 74 click 1
     sleep 1.5
-    xdotool mousemove 115 791 click 1
+    xdotool mousemove 166 791 click 1
     sleep 2
     screenshot "$WORK/en-1.png"
     local body
@@ -1207,9 +1207,9 @@ except Exception as e:
     local ring
     ring="$(python3 "$HERE/text_bands.py" "$WORK/ei-2.png" --tint-in 300 676 440 690)"
     check "epub image: the clip knows the printed page it is on" "$([[ "$got" == "area OEBPS/fig.png 43" ]] && echo 1 || echo 0)" "(got '$got')"
-    xdotool mousemove 1172 28 click 1
+    xdotool mousemove 1292 28 click 1
     sleep 1
-    xdotool mousemove 1171 160 click 1
+    xdotool mousemove 1235 177 click 1
     sleep 1.5
     xdotool mousemove 383 27 click 1
     sleep 2

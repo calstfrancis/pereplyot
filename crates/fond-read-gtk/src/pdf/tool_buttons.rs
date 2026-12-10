@@ -5,7 +5,7 @@ pub(super) struct ToolButtonsParts {
     pub(super) zoom_in: gtk4::Button,
     pub(super) zoom_fit_width: gtk4::Button,
     pub(super) zoom_fit_page: gtk4::Button,
-    pub(super) zoom_fit_menu: gtk4::MenuButton,
+    pub(super) zoom_menu: gtk4::MenuButton,
     pub(super) rotate_button: gtk4::Button,
     pub(super) invert_button: gtk4::ToggleButton,
     pub(super) note_button: gtk4::Button,
@@ -27,37 +27,16 @@ pub(super) fn build_tool_buttons(
     let zoom_in = gtk4::Button::from_icon_name("zoom-in-symbolic");
     zoom_in.add_css_class("flat");
     zoom_in.set_tooltip_text(Some("Zoom in"));
-    // Fit width and Fit page share one menu button: Fit width used to borrow the Fullscreen icon
-    // for want of one of its own. The two buttons stay as the click targets keys and Ctrl+K press.
+    // Fit width and Fit page are pressed by keys, Ctrl+K and the zoom menu (`zoom.rs`), which
+    // shows the zoom as a percentage.
     let zoom_fit_width = gtk4::Button::new();
     let zoom_fit_page = gtk4::Button::new();
-    let zoom_fit_menu = gtk4::MenuButton::new();
-    zoom_fit_menu.set_icon_name("zoom-fit-best-symbolic");
-    zoom_fit_menu.add_css_class("flat");
-    zoom_fit_menu.set_tooltip_text(Some("Fit width or fit page"));
-    zoom_fit_menu.update_property(&[gtk4::accessible::Property::Label("Fit width or fit page")]);
-    {
-        let rows = gtk4::Box::new(Orientation::Vertical, 2);
-        rows.set_margin_top(6);
-        rows.set_margin_bottom(6);
-        rows.set_margin_start(6);
-        rows.set_margin_end(6);
-        let popover = gtk4::Popover::new();
-        for (label, target) in [
-            ("Fit width (Ctrl+0)", zoom_fit_width.clone()),
-            ("Fit page", zoom_fit_page.clone()),
-        ] {
-            let row = popover_button(label, false);
-            let popover = popover.clone();
-            row.connect_clicked(move |_| {
-                popover.popdown();
-                target.emit_clicked();
-            });
-            rows.append(&row);
-        }
-        popover.set_child(Some(&rows));
-        zoom_fit_menu.set_popover(Some(&popover));
-    }
+    let zoom_menu = gtk4::MenuButton::new();
+    zoom_menu.set_child(Some(&gtk4::Label::new(Some("100%"))));
+    zoom_menu.add_css_class("flat");
+    zoom_menu.add_css_class("status-name");
+    zoom_menu.set_tooltip_text(Some("Zoom: fit width (Ctrl+0), fit page or 100%"));
+    zoom_menu.update_property(&[gtk4::accessible::Property::Label("Zoom")]);
 
     // View-only rotation — see `ReaderState::rotation`'s doc comment for why this is
     // single-page-mode only (disabled below whenever Continuous or Two-page is active).
@@ -88,7 +67,7 @@ pub(super) fn build_tool_buttons(
         zoom_in,
         zoom_fit_width,
         zoom_fit_page,
-        zoom_fit_menu,
+        zoom_menu,
         rotate_button,
         invert_button,
         note_button,

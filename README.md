@@ -44,7 +44,9 @@ What it does today, in brief:
   Kartoteka/Sputnik (see below). A Library with named shelves, a History shelf shared with Kartoteka
   and Sputnik, a Notes tab that searches every annotation across documents, and a text index over
   everything you have opened. Tabs that drag out into their own windows; password-protected PDFs.
-- **Reading.** Continuous, facing-pages and split views; **Reading mode** re-sets a PDF as
+- **Reading.** Continuous, facing-pages and split views, all in the header's **View** menu with
+  zoom, page colours and the panel layouts; the status bar names the panels you turn on (Reading,
+  Notes, Notebook) and shows the zoom as a percentage; **Reading mode** re-sets a PDF as
   restylable text with printed page numbers in the margin and footnotes beside the lines that cite
   them; Tesseract OCR for scans (English bundled; other languages are `.traineddata` files you
   add); hover previews of links and citations; pinned figures; Back/Forward through every jump; a

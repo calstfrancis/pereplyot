@@ -599,6 +599,25 @@ pub(crate) fn set_document_menu(
     });
 }
 
+/// A status-bar toggle in house style: its label is the function's name, bold while it is on.
+pub(crate) fn named_toggle(toggle: &gtk4::ToggleButton, name: &str) {
+    toggle.add_css_class("flat");
+    toggle.add_css_class("status-name");
+    toggle.set_label(name);
+    let name = glib::markup_escape_text(name).to_string();
+    let show = move |t: &gtk4::ToggleButton| {
+        if let Some(label) = t.child().and_then(|c| c.downcast::<gtk4::Label>().ok()) {
+            if t.is_active() {
+                label.set_markup(&format!("<b>{name}</b>"));
+            } else {
+                label.set_markup(&name);
+            }
+        }
+    };
+    show(toggle);
+    toggle.connect_toggled(show);
+}
+
 /// The margined rule between logical groups of popover rows. Copied for the same reason as
 /// [`popover_button`].
 pub fn popover_separator() -> gtk4::Separator {

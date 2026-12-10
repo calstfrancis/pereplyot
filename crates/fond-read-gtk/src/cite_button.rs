@@ -213,6 +213,7 @@ pub fn button(
     let label = gtk4::Label::new(Some("Cite"));
     button.set_child(Some(&label));
     button.add_css_class("flat");
+    button.add_css_class("status-name");
     button.set_tooltip_text(Some(
         "Cite this document, copy its BibTeX, or add it to a reference manager (Ctrl+Shift+C)",
     ));

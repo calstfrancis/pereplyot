@@ -9,6 +9,7 @@ pub(super) fn install_zoom(ui: &PdfUi) {
         zoom_in,
         zoom_fit_width,
         zoom_fit_page,
+        zoom_menu,
         continuous_toggle,
         scroll,
         continuous_box,
@@ -90,6 +91,7 @@ pub(super) fn install_zoom(ui: &PdfUi) {
         let apply_scheduled = apply_scheduled.clone();
         let settle = settle.clone();
         let apply = apply.clone();
+        let zoom_menu = zoom_menu.clone();
         Rc::new(move |target: f64| {
             let text_zoom = reader.borrow().text_zoom.clone();
             if let Some(text_zoom) = text_zoom {
@@ -97,7 +99,9 @@ pub(super) fn install_zoom(ui: &PdfUi) {
                 text_zoom(target / base);
                 return;
             }
-            pending_zoom.set(Some(target.clamp(0.35, 4.0)));
+            let target = target.clamp(0.35, 4.0);
+            set_percent(&zoom_menu, target);
+            pending_zoom.set(Some(target));
             let frame = std::time::Duration::from_millis(16);
             match last_applied.get() {
                 Some(at) if at.elapsed() < frame => {
@@ -226,5 +230,39 @@ pub(super) fn install_zoom(ui: &PdfUi) {
             let fit_height_zoom = viewport_height / (READER_BASE_WIDTH * aspect);
             request_zoom(fit_width_zoom.min(fit_height_zoom));
         });
+    }
+    set_percent(&zoom_menu, reader.borrow().zoom);
+    let rows = gtk4::Box::new(Orientation::Vertical, 2);
+    rows.set_margin_top(6);
+    rows.set_margin_bottom(6);
+    rows.set_margin_start(6);
+    rows.set_margin_end(6);
+    let popover = gtk4::Popover::new();
+    let add = |label: &str, run: Box<dyn Fn()>| {
+        let row = popover_button(label, false);
+        let popover = popover.clone();
+        row.connect_clicked(move |_| {
+            popover.popdown();
+            run();
+        });
+        rows.append(&row);
+    };
+    let fit_width = zoom_fit_width.clone();
+    add(
+        "Fit width (Ctrl+0)",
+        Box::new(move || fit_width.emit_clicked()),
+    );
+    let fit_page = zoom_fit_page.clone();
+    add("Fit page", Box::new(move || fit_page.emit_clicked()));
+    let actual = request_zoom.clone();
+    add("100%", Box::new(move || actual(1.0)));
+    popover.set_child(Some(&rows));
+    zoom_menu.set_popover(Some(&popover));
+}
+
+/// The zoom as the status bar shows it: 100% is the reader's base page width.
+fn set_percent(menu: &gtk4::MenuButton, zoom: f64) {
+    if let Some(label) = menu.child().and_downcast::<gtk4::Label>() {
+        label.set_text(&format!("{:.0}%", zoom * 100.0));
     }
 }

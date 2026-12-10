@@ -10,8 +10,9 @@
 - **Restore uses the newest backup** without hunting for its folder; "Choose Another…" picks an older one.
 - **Reading on more than one computer** is in the same window. Choosing a sync folder (or stopping) closes Pereplyot and opens it again by itself, instead of asking you to restart.
 - **Conflict copies merge on their own,** at start-up and every hour while the notes are in a sync folder. The "Merge conflicts now" button is gone.
-- **Fit width and Fit page are one button** in the reader's status bar, opening a short menu. Fit width used to wear the Fullscreen icon, so the two were easy to mix up.
-- **The page-colours button** (normal, dark, sepia) shows a sun, not a moon, so it no longer looks like the app's dark theme.
+- **A View menu in the PDF reader's header** holds how the pages are shown: Single page, Continuous, Two pages or Reading; Fit width and Fit page; page colours (Normal, Dark, Sepia); Rotate; the three panel layouts (just the page; page and notes; page, notes and notebook); split view; and Fullscreen. The Two-page and Continuous buttons left the header, and Rotate, the page-colours button and the fit button left the status bar.
+- **The status bar names its panels:** *Reading*, *Notes* and *Notebook*, each bold while it is on. The notes list's button moved there from the header, and the notebook's pencil icon became its name.
+- **The zoom shows as a percentage** between − and +; clicking it offers Fit width, Fit page and 100%.
 - **The reader's own Maximize button is gone;** the window's title-bar controls already do it.
 - **The sidebar tab "More" is now "References",** after what it mostly holds; the index and the figure list are still in its menu.
 - **"Add to Kartoteka" moved to the new Cite button,** and only shows when Kartoteka is installed, instead of offering a hand-off that could only fail.
