@@ -25,6 +25,7 @@ pub mod annotation_store;
 pub mod annotations;
 pub mod bookaids;
 pub mod carry;
+pub mod cite_button;
 pub mod clip;
 pub mod commands;
 pub mod connections;
@@ -135,6 +136,34 @@ pub struct OwnedCopy {
 pub enum CiteForm {
     Footnote,
     Reference,
+}
+
+/// Where this document stands with a reference manager, for the Cite button.
+#[derive(Clone)]
+pub enum LibraryState {
+    /// Nothing to say: the host has no hand-off.
+    Unknown,
+    /// Already in the named reference manager.
+    In(&'static str),
+    /// The named reference manager can take it; the action hands it over.
+    Add(&'static str, Rc<dyn Fn()>),
+    /// The named reference manager isn't installed here.
+    Missing(&'static str),
+}
+
+/// What the Cite button offers for this document.
+#[derive(Clone)]
+pub struct Citation {
+    /// The title, and a byline such as "Author and Writer · 2019"; `None` until it has details.
+    pub summary: Option<(String, String)>,
+    /// The key it is cited by, when it has one.
+    pub key: Option<String>,
+    pub library: LibraryState,
+    /// The record as BibTeX and as RIS, when there is a record.
+    pub bibtex: Option<String>,
+    pub ris: Option<String>,
+    /// Where a saved `.bib` / `.ris` goes by default, and its file name without the extension.
+    pub save_as: Option<(std::path::PathBuf, String)>,
 }
 
 /// Everything the reader needs from whoever embedded it.
@@ -276,9 +305,8 @@ pub trait ReaderHost {
         None
     }
 
-    /// What "Add to Kartoteka" does for this document, or `None` when the document is already in
-    /// a library or the host has no such hand-off.
-    fn kartoteka_handoff(&self) -> Option<Rc<dyn Fn()>> {
+    /// What the Cite button offers, or `None` to leave the button out.
+    fn citation(&self) -> Option<Citation> {
         None
     }
 
@@ -519,50 +547,43 @@ pub(crate) fn ask_for_details(host: &Rc<dyn ReaderHost>, window: &reader_host::H
     }
 }
 
-/// "Add to Library" and "Add to Kartoteka…" rows for a reader's More menu — the commands that
-/// used to be reachable only from Ctrl+K. Each row is shown only while the host offers its
-/// action (the document is not already in the library / has no citation key yet), judged each
-/// time the menu opens.
+/// "Add to <manager>" for this document, when the host can hand it over.
+pub(crate) fn library_offer(host: &Rc<dyn ReaderHost>) -> Option<(String, Rc<dyn Fn()>)> {
+    match host.citation()?.library {
+        LibraryState::Add(name, run) => Some((format!("Add to {name}"), run)),
+        _ => None,
+    }
+}
+
+/// An "Add to Library" row for a reader's More menu, shown only while the host offers it (the
+/// document is not in the Library yet), judged each time the menu opens. Handing the document to
+/// a reference manager is the Cite button's.
 pub(crate) fn add_handoff_rows(
     rows: &gtk4::Box,
     popover: &gtk4::Popover,
     host: &Rc<dyn ReaderHost>,
 ) {
-    type Offer = fn(&dyn ReaderHost) -> Option<Rc<dyn Fn()>>;
-    let offers: [(&str, Offer); 2] = [
-        ("Add to Library", |h| h.library_action()),
-        ("Add to Kartoteka…", |h| h.kartoteka_handoff()),
-    ];
     let separator = popover_separator();
     rows.append(&separator);
-    let mut shown: Vec<(gtk4::Button, Offer)> = Vec::new();
-    for (label, offer) in offers {
-        let row = popover_button(label, false);
-        let host_for_click = host.clone();
-        let popover = popover.clone();
+    let row = popover_button("Add to Library", false);
+    rows.append(&row);
+    {
+        let (host, popover) = (host.clone(), popover.clone());
         row.connect_clicked(move |_| {
             popover.popdown();
-            if let Some(run) = offer(host_for_click.as_ref()) {
+            if let Some(run) = host.library_action() {
                 run();
             }
         });
-        rows.append(&row);
-        shown.push((row, offer));
     }
-    for (row, _) in &shown {
-        row.set_visible(false);
-    }
-    separator.set_visible(false);
     let host = host.clone();
-    popover.connect_show(move |_| {
-        let mut any = false;
-        for (row, offer) in &shown {
-            let on = offer(host.as_ref()).is_some();
-            row.set_visible(on);
-            any |= on;
-        }
-        separator.set_visible(any);
-    });
+    let show = move || {
+        let on = host.library_action().is_some();
+        row.set_visible(on);
+        separator.set_visible(on);
+    };
+    show();
+    popover.connect_show(move |_| show());
 }
 
 /// The margined rule between logical groups of popover rows. Copied for the same reason as

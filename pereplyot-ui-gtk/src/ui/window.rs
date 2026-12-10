@@ -1591,6 +1591,17 @@ fn show_card_menu(widgets: &Rc<Widgets>, hash: &str, anchor: &gtk4::Button) {
     }
     rows.append(&new_shelf);
 
+    let cite_rows = card_cite_rows(widgets, hash, &popover);
+    if !cite_rows.is_empty() {
+        let sep = gtk4::Separator::new(gtk4::Orientation::Horizontal);
+        sep.set_margin_top(4);
+        sep.set_margin_bottom(4);
+        rows.append(&sep);
+        for row in cite_rows {
+            rows.append(&row);
+        }
+    }
+
     let sep = gtk4::Separator::new(gtk4::Orientation::Horizontal);
     sep.set_margin_top(4);
     sep.set_margin_bottom(4);
@@ -1615,6 +1626,48 @@ fn show_card_menu(widgets: &Rc<Widgets>, hash: &str, anchor: &gtk4::Button) {
     popover.set_parent(anchor);
     popover.connect_closed(|p| p.unparent());
     popover.popup();
+}
+
+/// A Library card's "Copy BibTeX" and "Add to Kartoteka" rows, the Cite button's two that make
+/// sense without opening the document.
+fn card_cite_rows(widgets: &Rc<Widgets>, hash: &str, popover: &gtk4::Popover) -> Vec<gtk4::Button> {
+    let mut rows = Vec::new();
+    let record = crate::bib_store::load(hash).filter(|r| !r.title.trim().is_empty());
+    if let Some(mut record) = record {
+        if record.key.is_empty() {
+            record.key = crate::reader_host::citation_key_of(hash)
+                .unwrap_or_else(|| crate::bib_store::generate_key(&record, hash));
+        }
+        let bibtex = record.to_bibtex();
+        let button = gtk4::Button::with_label("Copy BibTeX");
+        button.add_css_class("flat");
+        let (w, popover) = (widgets.clone(), popover.clone());
+        button.connect_clicked(move |b| {
+            popover.popdown();
+            b.clipboard().set_text(&bibtex);
+            toast(&w, "Copied the BibTeX");
+        });
+        rows.push(button);
+    }
+    let path = widgets
+        .library
+        .borrow()
+        .entries()
+        .iter()
+        .find(|e| e.hash == hash)
+        .map(|e| e.path.clone());
+    let filed = crate::reader_host::cited_elsewhere(hash);
+    if let (Some(path), Some(true), false) = (path, crate::kartoteka::installed(), filed) {
+        let button = gtk4::Button::with_label("Add to Kartoteka");
+        button.add_css_class("flat");
+        let popover = popover.clone();
+        button.connect_clicked(move |_| {
+            popover.popdown();
+            crate::kartoteka::hand_off(&path);
+        });
+        rows.push(button);
+    }
+    rows
 }
 
 /// How many History rows are drawn: the list is kept far longer than anyone scrolls it, since

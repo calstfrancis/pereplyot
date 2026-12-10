@@ -37,6 +37,7 @@ const HEADER_SLOTS_DATA_KEY: &str = "fond-reader-header-slots";
 const TOAST_DATA_KEY: &str = "fond-reader-toasts";
 
 const KEY_HANDLER_DATA_KEY: &str = "fond-reader-key-handler";
+const CITE_BUTTON_DATA_KEY: &str = "fond-reader-cite-button";
 
 type KeyHandler = Rc<dyn Fn(gtk4::gdk::Key, gtk4::gdk::ModifierType) -> glib::Propagation>;
 
@@ -330,6 +331,19 @@ fn wire_host(host: &gtk4::Window, set_content: impl FnOnce(&adw::ToolbarView)) -
                     }
                 }
             }
+            let ctrl_shift = modifiers.contains(
+                gtk4::gdk::ModifierType::CONTROL_MASK | gtk4::gdk::ModifierType::SHIFT_MASK,
+            ) && !modifiers.contains(gtk4::gdk::ModifierType::ALT_MASK);
+            if ctrl_shift && matches!(keyval, gtk4::gdk::Key::c | gtk4::gdk::Key::C) {
+                let cite = unsafe {
+                    page.data::<gtk4::MenuButton>(CITE_BUTTON_DATA_KEY)
+                        .map(|b| b.as_ref().clone())
+                };
+                if let Some(cite) = cite {
+                    cite.popup();
+                    return glib::Propagation::Stop;
+                }
+            }
             let handler = unsafe {
                 page.data::<KeyHandler>(KEY_HANDLER_DATA_KEY)
                     .map(|h| h.as_ref().clone())
@@ -533,6 +547,13 @@ pub fn on_tab_closed(tab: &ReaderTab, on_close: impl Fn() + 'static) {
     let boxed: Rc<dyn Fn()> = Rc::new(on_close);
     unsafe {
         tab.page.set_data(ON_CLOSE_DATA_KEY, boxed);
+    }
+}
+
+/// The tab's Cite button, for Ctrl+Shift+C to open while the tab is selected.
+pub(crate) fn set_tab_cite_button(tab: &ReaderTab, button: &gtk4::MenuButton) {
+    unsafe {
+        tab.page.set_data(CITE_BUTTON_DATA_KEY, button.clone());
     }
 }
 

@@ -48,8 +48,8 @@ pub(super) fn open(ui: &EpubUi) {
     if let Some(run) = ui.host.library_action() {
         add("Add to Library", "", run);
     }
-    if let Some(run) = ui.host.kartoteka_handoff() {
-        add("Add to Kartoteka", "", run);
+    if let Some((label, run)) = crate::library_offer(&ui.host) {
+        add(&label, "", run);
     }
     if let Some(run) = ui.host.details_action() {
         let window = ui.reader_tab.window_handle();

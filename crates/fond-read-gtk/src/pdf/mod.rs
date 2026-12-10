@@ -603,6 +603,21 @@ fn build_reader(
         None => crate::reader_host::open_reader_tab(window, title, &view),
     };
     let reader_window = reader_tab.window_handle();
+    if !is_pane {
+        let slot = gtk4::Box::new(Orientation::Horizontal, 0);
+        statusbar.insert_child_after(&slot, Some(&search_next));
+        let reader = reader.clone();
+        crate::cite_button::install(
+            host,
+            &reader_tab,
+            Rc::new(move || {
+                let r = reader.borrow();
+                crate::page_numbers::label(&r.page_labels, r.page as u32 + 1)
+            }),
+            &slot,
+        );
+        crate::cite_button::title_opens_details(host, &reader_window, &title_widget);
+    }
     let quick_mark: QuickMarkSlot = Rc::new(RefCell::new(None));
     let reflow_popover: RebuildNotesCell = Rc::new(RefCell::new(None));
     if !is_pane {

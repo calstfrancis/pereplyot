@@ -78,6 +78,10 @@ What it does today, in brief:
   only if you press *Look up online*, from CrossRef, arXiv or Open Library. Notes and references can be copied as
   footnotes or reference-list entries in SBL, Chicago, Turabian, APA, MLA and the rest, and notebook exports carry
   the bibliography their `@key` citations need.
+- **Cite** in the reader's status bar (Ctrl+Shift+C) shows what the document is and every way to cite it: copy a
+  footnote or a reference, copy its BibTeX or `@key`, save a `.bib` or `.ris` file beside it for Zotero, JabRef,
+  Mendeley or EndNote, or add it to Kartoteka when Kartoteka is installed. Clicking a PDF's title in the header
+  opens its details; a Library card's right-click menu copies the BibTeX too.
 - **What this cites, and whether you own it.** The sidebar's **References** tab lists the document's references with
   where each is cited, opens your copy at the page a citation names, and reads the back-of-book index and the figure
   and table list (a table can be copied as cells).

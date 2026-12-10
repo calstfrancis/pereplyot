@@ -4,6 +4,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::identity::{find_arxiv, find_doi, find_isbn};
 
+mod formats;
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {

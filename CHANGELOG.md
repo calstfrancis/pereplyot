@@ -14,10 +14,13 @@
 - **The page-colours button** (normal, dark, sepia) shows a sun, not a moon, so it no longer looks like the app's dark theme.
 - **The reader's own Maximize button is gone;** the window's title-bar controls already do it.
 - **The sidebar tab "More" is now "References",** after what it mostly holds; the index and the figure list are still in its menu.
-- **"Add to Kartoteka…" only shows when Kartoteka is installed,** instead of offering a hand-off that could only fail.
+- **"Add to Kartoteka" moved to the new Cite button,** and only shows when Kartoteka is installed, instead of offering a hand-off that could only fail. It is no longer in the reader's ⋮ menu.
 
 ### Added
 
+- **A Cite button in the reader's status bar** (Ctrl+Shift+C), in PDFs and EPUBs. It shows the document's title, authors and year, and offers everything citing needs in one place: copy a footnote or reference (at the page you're on), copy the BibTeX or the `@key`, save a `.bib` or `.ris` file for Zotero, JabRef, Mendeley, EndNote or any other reference manager, add the document to Kartoteka, or edit its details. A document without details says so and offers *Add details…*.
+- **Clicking a PDF's title** in the header opens its Document details.
+- **A Library card's right-click menu** has *Copy BibTeX*, and *Add to Kartoteka* when Kartoteka is installed.
 - **Look-up sites can be edited in Preferences → Citations** — add one (a name and an address with `{q}` where the words go), remove one, or restore the starting set. They used to live only in `config.json`.
 - **Ctrl+,** opens Preferences, and the menu shows the shortcuts for Open and Preferences.
 - **A quiet "Not backed up" caption** on the status bar while your notes are on this computer alone, and "Backup failed" if the last automatic backup did not work. Either opens the Backup and sync window; neither shows when all is well.

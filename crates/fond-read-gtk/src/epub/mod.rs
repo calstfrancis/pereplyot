@@ -438,6 +438,7 @@ fn show_epub_reader_prepared(
         "Notebook (N) — a page of your own writing beside the book; drag highlights from the \
          Notes list into it and they keep their source and page",
     ));
+    let cite_slot = gtk4::Box::new(Orientation::Horizontal, 0);
     let LayoutParts {
         notes_paned,
         paned,
@@ -448,6 +449,7 @@ fn show_epub_reader_prepared(
         &notes_scroll,
         &view,
         &[
+            cite_slot.clone().upcast(),
             paged.toggle.clone().upcast(),
             paged.spread.clone().upcast(),
             notebook_toggle.clone().upcast(),
@@ -593,6 +595,21 @@ fn show_epub_reader_prepared(
         );
     }
     page_label::install_page_label(&reader, &web_view, &page_label);
+    {
+        let page_label = page_label.clone();
+        crate::cite_button::install(
+            host,
+            &reader_tab,
+            Rc::new(move || {
+                let shown = page_label.text();
+                match shown.strip_prefix("p. ") {
+                    Some(page) if page_label.is_visible() => page.to_string(),
+                    _ => String::new(),
+                }
+            }),
+            &cite_slot,
+        );
+    }
     keys::install_keys(&ui);
     toggles::install_sidebar_toggles(&ui);
 

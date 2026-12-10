@@ -5,6 +5,8 @@
 
 mod about;
 mod backup;
+#[cfg(test)]
+mod bib_export;
 mod bib_store;
 mod changelog;
 mod cite;

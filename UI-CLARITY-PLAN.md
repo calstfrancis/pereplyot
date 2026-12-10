@@ -202,6 +202,25 @@ Each phase: update `tests/smoke/run.sh` coordinates in the same commit, add to C
   Document details.
 - History/Library card menus gain the same rows.
 
+**Code done 2026-12-10.** As planned, with these differences:
+- The writers are `crates/pereplyot-core/src/record/formats.rs`. The round-trip tests are in
+  `pereplyot-ui-gtk/src/bib_export.rs`, which already links `fond-bib`, so `Cargo.lock` is unchanged.
+  `doi` and `eprint` are written without TeX escaping, because BibLaTeX reads them verbatim (the
+  round trip caught a `\_` coming back). `fond-bib`'s RIS reader has no key tag, so the `ID` line is
+  only for other managers.
+- The hook is `ReaderHost::citation() -> Option<Citation>`, with `LibraryState`
+  (`Unknown` / `In` / `Add` / `Missing`). The popover is `fond-read-gtk/src/cite_button.rs`, rebuilt
+  each time it opens. Vault mode shows "In Kartoteka"; Sputnik's host shows the button only when the
+  document has a record or a key.
+- Ctrl+Shift+C goes through the host window's per-tab key routing, not a shortcut controller on the
+  tab, because focus is often outside the tab (the PDF canvas doesn't take it).
+- The ⋮ More menu keeps "Add to Library" only; "Add to Kartoteka" is the Cite button's.
+- Title click is PDF only: the EPUB's title slot holds its chapter navigation.
+- History rows have no context menu to extend, so only the Library card menu gained rows
+  (*Copy BibTeX*, *Add to Kartoteka*).
+- "Cited as @key" shows only a key that is stored. The BibTeX entry still needs a key, so it uses
+  the generated one when there isn't a stored key.
+
 ### Phase 4 — One menu
 - Delete ⋮ More from PDF (`pdf/header_buttons.rs`) and EPUB (`epub/header.rs`).
 - Seam: a tab registers its document rows with `reader_host::set_tab_header` alongside its header

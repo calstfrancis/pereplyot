@@ -238,20 +238,26 @@ impl ReaderHost for LocalReaderHost {
         }))
     }
 
-    fn kartoteka_handoff(&self) -> Option<Rc<dyn Fn()>> {
-        if LocalMeta::load(&self.hash).citation_key.is_some() {
-            return None;
-        }
-        let installed = crate::kartoteka::installed();
-        crate::kartoteka::probe();
-        if installed == Some(false) {
-            return None;
-        }
+    fn citation(&self) -> Option<fond_read_gtk::Citation> {
         let path = fond_read_gtk::history::load()
             .into_iter()
-            .find(|e| e.hash == self.hash)?
-            .path;
-        Some(Rc::new(move || crate::kartoteka::hand_off(&path)))
+            .find(|e| e.hash == self.hash)
+            .map(|e| e.path);
+        let library = if cited_elsewhere(&self.hash) {
+            fond_read_gtk::LibraryState::Unknown
+        } else {
+            let installed = crate::kartoteka::installed();
+            crate::kartoteka::probe();
+            match (installed, path.clone()) {
+                (Some(false), _) => fond_read_gtk::LibraryState::Missing("Kartoteka"),
+                (_, Some(path)) => fond_read_gtk::LibraryState::Add(
+                    "Kartoteka",
+                    Rc::new(move || crate::kartoteka::hand_off(&path)),
+                ),
+                (_, None) => fond_read_gtk::LibraryState::Unknown,
+            }
+        };
+        Some(local_citation(&self.hash, path, library))
     }
 
     fn import_offered(&self) -> bool {
@@ -342,6 +348,67 @@ impl ReaderHost for LocalReaderHost {
             crate::ui::details::show(parent, &hash, &widgets)
         }))
     }
+}
+
+/// "Author and Writer · 2019": the first two family names (or the first and "et al."), then the year.
+fn byline(record: &pereplyot_core::record::Record) -> String {
+    let people = if record.authors.is_empty() {
+        &record.editors
+    } else {
+        &record.authors
+    };
+    let families: Vec<String> = people
+        .iter()
+        .map(|n| pereplyot_core::record::family_of(n))
+        .collect();
+    let names = match families.as_slice() {
+        [] => String::new(),
+        [one] => one.clone(),
+        [a, b] => format!("{a} and {b}"),
+        [a, ..] => format!("{a} et al."),
+    };
+    match record.year {
+        Some(y) if names.is_empty() => y.to_string(),
+        Some(y) => format!("{names} · {y}"),
+        None => names,
+    }
+}
+
+/// What the Cite button shows for a document Pereplyot keeps the record of itself.
+fn local_citation(
+    hash: &str,
+    path: Option<PathBuf>,
+    library: fond_read_gtk::LibraryState,
+) -> fond_read_gtk::Citation {
+    let key = citation_key_of(hash);
+    let record = crate::bib_store::load(hash)
+        .filter(|r| !r.title.trim().is_empty())
+        .map(|mut r| {
+            if r.key.is_empty() {
+                r.key = key
+                    .clone()
+                    .unwrap_or_else(|| crate::bib_store::generate_key(&r, hash));
+            }
+            r
+        });
+    let save_as = match (&record, path.as_ref().and_then(|p| p.parent())) {
+        (Some(r), Some(folder)) => Some((folder.to_path_buf(), r.key.clone())),
+        _ => None,
+    };
+    fond_read_gtk::Citation {
+        summary: record.as_ref().map(|r| (r.title.clone(), byline(r))),
+        key,
+        library,
+        bibtex: record.as_ref().map(|r| r.to_bibtex()),
+        ris: record.as_ref().map(|r| r.to_ris()),
+        save_as,
+    }
+}
+
+/// A key set by hand (in Export notes…) means the document already lives in a reference manager,
+/// so it isn't offered to Kartoteka again.
+pub fn cited_elsewhere(hash: &str) -> bool {
+    LocalMeta::load(hash).citation_key.is_some()
 }
 
 /// How many annotations are stored locally for a content hash.
@@ -568,6 +635,17 @@ impl VaultReaderHost {
 }
 
 impl ReaderHost for VaultReaderHost {
+    fn citation(&self) -> Option<fond_read_gtk::Citation> {
+        Some(fond_read_gtk::Citation {
+            summary: None,
+            key: Some(self.key.clone()),
+            library: fond_read_gtk::LibraryState::In("Kartoteka"),
+            bibtex: None,
+            ris: None,
+            save_as: None,
+        })
+    }
+
     fn load_annotations(&self) -> fond_annot::AnnotationSidecar {
         let report = self.sync.load(&self.annotations_path(), || {
             fond_annot::AnnotationSidecar::new(&self.key)
@@ -721,6 +799,11 @@ impl ExternalPathReaderHost {
 }
 
 impl ReaderHost for ExternalPathReaderHost {
+    fn citation(&self) -> Option<fond_read_gtk::Citation> {
+        let citation = local_citation(&self.hash, None, fond_read_gtk::LibraryState::Unknown);
+        (citation.summary.is_some() || citation.key.is_some()).then_some(citation)
+    }
+
     fn load_annotations(&self) -> fond_annot::AnnotationSidecar {
         let report = self.sync.load(&self.annotations_path, || {
             fond_annot::AnnotationSidecar::new(&self.hash)
