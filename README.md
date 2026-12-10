@@ -52,7 +52,7 @@ What it does today, in brief:
   restylable text with printed page numbers in the margin and footnotes beside the lines that cite
   them; Tesseract OCR for scans (English bundled; other languages are `.traineddata` files you
   add); hover previews of links and citations; pinned figures; Back/Forward through every jump; a
-  Ctrl+K palette; caret browsing; print (Ctrl+P) straight to a printer chosen in the Print window,
+  Ctrl+K palette; a Keyboard shortcuts window (Ctrl+?); F6 between panels; caret browsing; print (Ctrl+P) straight to a printer chosen in the Print window,
   or save as PDF, by the page numbers printed in the document, a chapter at a time from its
   Contents, with your highlights, a preview of every sheet on the paper and orientation you choose
   (landscape pages on landscape sheets), one, two or four pages a sheet or as a booklet, in black

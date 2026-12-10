@@ -52,6 +52,15 @@ pub(super) fn build_page_nav(
     page_of_button.set_child(Some(&page_of_label));
     page_of_button.add_css_class("flat");
     page_of_button.add_css_class("page-counter");
+    page_of_button.update_property(&[gtk4::accessible::Property::Label("Page numbering")]);
+    {
+        let button = page_of_button.downgrade();
+        page_of_label.connect_notify_local(Some("label"), move |label, _| {
+            if let Some(button) = button.upgrade() {
+                button.update_property(&[gtk4::accessible::Property::Description(&label.text())]);
+            }
+        });
+    }
     // A lightweight "come back to this" marker, distinct from an annotation — see
     // `ReaderState::bookmarks`. Lives beside page nav (not in the header) since it acts on
     // "the current page", the same thing page nav already shows.

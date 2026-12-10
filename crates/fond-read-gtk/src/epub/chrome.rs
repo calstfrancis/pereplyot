@@ -222,7 +222,7 @@ pub(super) fn build_contents_sidebar(
             rows.append(&popover_separator());
         }
     }
-    let scroll = gtk4::ScrolledWindow::new();
+    let scroll = crate::named_pane("Contents");
     scroll.set_policy(gtk4::PolicyType::Never, gtk4::PolicyType::Automatic);
     scroll.set_child(Some(&rows));
     scroll

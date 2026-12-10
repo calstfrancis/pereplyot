@@ -291,6 +291,22 @@ Fullscreen button is gone from both readers.
 - An Orca walk-through of open → highlight → cite → export, findings fixed or listed in
   `OPEN-ITEMS.md`.
 
+**Code done 2026-12-10.** `shortcuts.rs` is the one table: named constants the Ctrl+K
+palettes use for their hints, `SECTIONS` the Keyboard shortcuts window lists (adw rows, the keys as
+text, PDF/EPUB noted), with unit tests that no key means two things in one reader. Ctrl+? in the
+reader host and as `win.shortcuts` in the start window; a ≡ row and a Ctrl+K command. F6:
+`reader_host::set_tab_focus_regions` (a closure, since panes come and go), cycled by the host's key
+handler with the header last; a focusable region takes focus itself, others their first child, and
+the PDF page views are made focusable so focus does not scroll into the page. GTK 4.14+ gives a
+ScrolledWindow the generic role, which cannot be named, so the panes F6 lands on are built by
+`named_pane` with the group role. Accessible names: eight icon buttons were unnamed (note rows,
+pins, notebook cards, connections, the start window's Open and history Add); a new smoke case
+`a11y` asks AT-SPI (its own bus inside the app's D-Bus session, `tests/smoke/a11y_names.py`) for
+showing buttons with no name, in the start window, PDF and EPUB with all panels. GtkToggleButton
+already reports Pressed itself, so the named toggles needed nothing. Contrast: the named toggles
+are full opacity; the start window's 0.6-opacity subtitles measured 3.7:1 in light mode and went to
+0.75 (5.7:1). A live Orca walk-through is listed in `OPEN-ITEMS.md` §4.
+
 ### Phase 8 — Docs and release
 - README's feature tour and screenshots match the new layout; `capture-screenshots.sh` rerun.
 - Welcome / What's New bullets explain where things went ("Settings are in Preferences; citing

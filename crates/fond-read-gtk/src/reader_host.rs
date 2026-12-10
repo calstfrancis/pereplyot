@@ -38,8 +38,10 @@ const TOAST_DATA_KEY: &str = "fond-reader-toasts";
 
 const KEY_HANDLER_DATA_KEY: &str = "fond-reader-key-handler";
 const TAB_MENU_DATA_KEY: &str = "fond-reader-tab-menu";
+const FOCUS_REGIONS_DATA_KEY: &str = "fond-reader-focus-regions";
 
 type TabMenu = Rc<dyn Fn(&gtk4::Box, &gtk4::Popover)>;
+type FocusRegions = Rc<dyn Fn() -> Vec<Option<gtk4::Widget>>>;
 const CITE_BUTTON_DATA_KEY: &str = "fond-reader-cite-button";
 
 type KeyHandler = Rc<dyn Fn(gtk4::gdk::Key, gtk4::gdk::ModifierType) -> glib::Propagation>;
@@ -269,9 +271,15 @@ fn wire_host(host: &gtk4::Window, set_content: impl FnOnce(&adw::ToolbarView)) -
     {
         let host_for_key = host.clone();
         let key_controller = gtk4::EventControllerKey::new();
-        key_controller.connect_key_pressed(move |_, keyval, _keycode, _modifiers| {
+        key_controller.connect_key_pressed(move |_, keyval, _keycode, modifiers| {
             if keyval == gtk4::gdk::Key::F11 {
                 toggle_fullscreen(host_for_key.upcast_ref());
+                return glib::Propagation::Stop;
+            }
+            if keyval == gtk4::gdk::Key::question
+                && modifiers.contains(gtk4::gdk::ModifierType::CONTROL_MASK)
+            {
+                crate::shortcuts::show(&host_for_key);
                 return glib::Propagation::Stop;
             }
             glib::Propagation::Proceed
@@ -289,6 +297,7 @@ fn wire_host(host: &gtk4::Window, set_content: impl FnOnce(&adw::ToolbarView)) -
         key_controller.set_propagation_phase(gtk4::PropagationPhase::Capture);
         let host_weak = host.downgrade();
         let tab_view_for_keys = tab_view.clone();
+        let header_for_keys = header.clone();
         key_controller.connect_key_pressed(move |_, keyval, _keycode, modifiers| {
             let in_popover = host_weak
                 .upgrade()
@@ -300,6 +309,22 @@ fn wire_host(host: &gtk4::Window, set_content: impl FnOnce(&adw::ToolbarView)) -
             let Some(page) = tab_view_for_keys.selected_page() else {
                 return glib::Propagation::Proceed;
             };
+            if keyval == gtk4::gdk::Key::F6 {
+                let regions = unsafe {
+                    page.data::<FocusRegions>(FOCUS_REGIONS_DATA_KEY)
+                        .map(|r| r.as_ref().clone())
+                };
+                if let (Some(regions), Some(host)) = (regions, host_weak.upgrade()) {
+                    let mut list: Vec<gtk4::Widget> = regions().into_iter().flatten().collect();
+                    list.push(header_for_keys.clone().upcast());
+                    cycle_focus(
+                        host.upcast_ref(),
+                        &list,
+                        modifiers.contains(gtk4::gdk::ModifierType::SHIFT_MASK),
+                    );
+                    return glib::Propagation::Stop;
+                }
+            }
             let only_ctrl = modifiers.contains(gtk4::gdk::ModifierType::CONTROL_MASK)
                 && !modifiers.intersects(
                     gtk4::gdk::ModifierType::SHIFT_MASK | gtk4::gdk::ModifierType::ALT_MASK,
@@ -601,6 +626,50 @@ fn main_menu(popover: &gtk4::Popover, tab_view: &adw::TabView) -> gtk4::MenuButt
     button.add_css_class("flat");
     button.set_popover(Some(popover));
     button
+}
+
+/// The tab's panels, in F6 order (contents, page, notes, notebook, status bar); `None` or a
+/// hidden one is skipped. The window's header comes last.
+pub fn set_tab_focus_regions(
+    tab: &ReaderTab,
+    regions: impl Fn() -> Vec<Option<gtk4::Widget>> + 'static,
+) {
+    let boxed: FocusRegions = Rc::new(regions);
+    unsafe {
+        tab.page.set_data(FOCUS_REGIONS_DATA_KEY, boxed);
+    }
+}
+
+/// Move focus to the next (or previous) region that can take it: a focusable region takes it
+/// itself, any other its first focusable child.
+fn cycle_focus(window: &gtk4::Window, regions: &[gtk4::Widget], back: bool) {
+    let live: Vec<&gtk4::Widget> = regions
+        .iter()
+        .filter(|w| w.is_mapped() && w.is_sensitive())
+        .collect();
+    if live.is_empty() {
+        return;
+    }
+    let n = live.len();
+    let focus = gtk4::prelude::GtkWindowExt::focus(window);
+    let current = focus
+        .as_ref()
+        .and_then(|f| live.iter().position(|r| f == *r || f.is_ancestor(*r)));
+    for step in 1..=n {
+        let i = match current {
+            Some(c) if back => (c + n * 2 - step) % n,
+            Some(c) => (c + step) % n,
+            None if back => n - step,
+            None => step - 1,
+        };
+        let region = live[i];
+        if region.is_focusable() && region.grab_focus() {
+            return;
+        }
+        if region.child_focus(gtk4::DirectionType::TabForward) {
+            return;
+        }
+    }
 }
 
 /// Give this tab its keyboard shortcuts. The host window calls `handler` for every key press

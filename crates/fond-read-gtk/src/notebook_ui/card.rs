@@ -56,6 +56,9 @@ pub(super) fn build(
     remove.add_css_class("flat");
     remove.add_css_class("circular");
     remove.set_tooltip_text(Some("Take this quote out of the notebook"));
+    remove.update_property(&[gtk4::accessible::Property::Label(
+        "Take this quote out of the notebook",
+    )]);
     head.append(&remove);
     body.append(&head);
 

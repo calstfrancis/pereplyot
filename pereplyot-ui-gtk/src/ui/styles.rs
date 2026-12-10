@@ -10,7 +10,7 @@ const GLOBAL_CSS: &str = "\
         font-weight: bold; \
     } \
     .recent-row .subtitle { \
-        opacity: 0.6; \
+        opacity: 0.75; \
         font-size: 0.85em; \
     } \
     .library-cover-slot { \

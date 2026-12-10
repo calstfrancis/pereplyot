@@ -48,13 +48,15 @@ start_app() {
     cp "$ROOT"/packaging/fonts/*.otf "$WORK/h/data/fonts/" 2>/dev/null
     mkdir -p "$WORK/h/config/gtk-4.0"
     printf '[Settings]\ngtk-decoration-layout=:close\n' >"$WORK/h/config/gtk-4.0/settings.ini"
+    local a11y=none
+    [ -n "${A11Y_ON:-}" ] && a11y=atspi
     # setsid gives the app its own process group so stop_app can take down dbus-run-session
     # and its children together; dbus-run-session does not forward SIGTERM reliably.
-    env -u WAYLAND_DISPLAY ${WELCOME_OK:-PEREPLYOT_NO_WELCOME=1} ${TABBAR_OK:-PEREPLYOT_NO_TABBAR=1} GDK_BACKEND=x11 GTK_A11Y=none GSETTINGS_BACKEND=memory \
+    env -u WAYLAND_DISPLAY ${WELCOME_OK:-PEREPLYOT_NO_WELCOME=1} ${TABBAR_OK:-PEREPLYOT_NO_TABBAR=1} GDK_BACKEND=x11 GTK_A11Y="$a11y" GSETTINGS_BACKEND=memory \
         WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 \
         HOME="$WORK/h/home" XDG_DATA_HOME="$WORK/h/data" XDG_CONFIG_HOME="$WORK/h/config" \
         XDG_CACHE_HOME="$WORK/h/cache" \
-        setsid dbus-run-session --config-file="$WORK/session.conf" -- "$BIN" ${file:+"$file"} \
+        setsid dbus-run-session --config-file="$WORK/session.conf" -- ${A11Y_ON:+bash "$WORK/a11y-inner.sh"} "$BIN" ${file:+"$file"} \
         >"$WORK/app.log" 2>&1 </dev/null &
     APP_PGID=$!
 }
@@ -465,9 +467,9 @@ run_split_case() {
     w="$(reader_window)" || { check "split: reader window opens" 0 "(log: $(head -c 300 "$WORK/app.log"))"; stop_app; return; }
     sleep 2
     xdotool windowfocus "$w" 2>/dev/null
-    xdotool mousemove 515 27 click 1
+    xdotool mousemove 555 27 click 1
     sleep 1
-    xdotool mousemove 502 631 click 1
+    xdotool mousemove 542 631 click 1
     sleep 3
     screenshot "$WORK/split.png"
     local left right
@@ -501,9 +503,9 @@ run_split_case() {
     lbox1="$(python3 "$HERE/text_bands.py" "$WORK/split-zoomed.png" --ink-box 20 90 485 700)"
     rbox1="$(python3 "$HERE/text_bands.py" "$WORK/split-zoomed.png" --ink-box 520 90 985 700)"
     check "split: a key pressed in the second pane acts on that pane alone" "$([ "$rbox1" != "$rbox0" ] && [ "$lbox1" = "$lbox0" ] && echo 1 || echo 0)" "(left '$lbox0' -> '$lbox1', right '$rbox0' -> '$rbox1')"
-    xdotool mousemove 515 27 click 1
+    xdotool mousemove 555 27 click 1
     sleep 1
-    xdotool mousemove 502 631 click 1
+    xdotool mousemove 542 631 click 1
     sleep 1.5
     screenshot "$WORK/split-closed.png"
     local bar_open bar_closed
@@ -1037,7 +1039,7 @@ run_scholar_case() {
     xdotool key Escape
     sleep 0.5
     local nav
-    nav="$(python3 "$HERE/text_bands.py" "$WORK/sc-0.png" --ink-in 510 15 555 40)"
+    nav="$(python3 "$HERE/text_bands.py" "$WORK/sc-0.png" --ink-in 575 15 610 40)"
     check "scholar: the printed page from the book's page list is shown (p. 41)" "$([ "${nav:-0}" -gt 60 ] && echo 1 || echo 0)" "(ink in the page label: $nav)"
     xdotool mousemove 286 201 mousedown 1 mousemove 600 201 mousemove 968 201 mouseup 1
     sleep 1
@@ -1141,11 +1143,11 @@ run_pages_case() {
     xdotool key space
     sleep 2.5
     screenshot "$WORK/pg-3.png"
-    check "pages: past the last page it goes on to the next chapter, and the printed page moves on" "$([ "$(same_region "$WORK/pg-2.png" "$WORK/pg-3.png" 505 15 50 26)" = 0 ] && echo 1 || echo 0)"
+    check "pages: past the last page it goes on to the next chapter, and the printed page moves on" "$([ "$(same_region "$WORK/pg-2.png" "$WORK/pg-3.png" 575 15 60 26)" = 0 ] && echo 1 || echo 0)"
     xdotool key shift+space
     sleep 2.5
     screenshot "$WORK/pg-4.png"
-    check "pages: Shift+Space from the top of a chapter lands on the last page of the one before" "$([ "$(same_region "$WORK/pg-2.png" "$WORK/pg-4.png" 90 780 50 22)" = 1 ] && [ "$(same_region "$WORK/pg-2.png" "$WORK/pg-4.png" 505 15 50 26)" = 1 ] && echo 1 || echo 0)"
+    check "pages: Shift+Space from the top of a chapter lands on the last page of the one before" "$([ "$(same_region "$WORK/pg-2.png" "$WORK/pg-4.png" 90 780 50 22)" = 1 ] && [ "$(same_region "$WORK/pg-2.png" "$WORK/pg-4.png" 575 15 60 26)" = 1 ] && echo 1 || echo 0)"
     stop_app
     start_app "$FX/scholar.epub" keep
     reader_window >/dev/null
@@ -1166,12 +1168,12 @@ run_epubnotes_case() {
     sleep 1
     xdotool key 1
     sleep 1
-    xdotool mousemove 1214 28 click 1
+    xdotool mousemove 151 791 click 1
     sleep 1.5
     screenshot "$WORK/en-0.png"
     xdotool mousemove 1292 74 click 1
     sleep 1.5
-    xdotool mousemove 166 791 click 1
+    xdotool mousemove 229 791 click 1
     sleep 2
     screenshot "$WORK/en-1.png"
     local body
@@ -1209,7 +1211,7 @@ except Exception as e:
     check "epub image: the clip knows the printed page it is on" "$([[ "$got" == "area OEBPS/fig.png 43" ]] && echo 1 || echo 0)" "(got '$got')"
     xdotool mousemove 1292 28 click 1
     sleep 1
-    xdotool mousemove 1235 177 click 1
+    xdotool mousemove 1235 104 click 1
     sleep 1.5
     xdotool mousemove 383 27 click 1
     sleep 2
@@ -1710,6 +1712,47 @@ PY
     stop_app
 }
 
+# Every showing button, as a screen reader sees it (AT-SPI), must have a name. The app runs with
+# its own accessibility bus inside its D-Bus session; a11y_names.py asks that bus.
+run_a11y_case() {
+    local launcher=""
+    for p in /usr/libexec/at-spi-bus-launcher /usr/lib/at-spi2-core/at-spi-bus-launcher /usr/lib/at-spi-bus-launcher; do
+        [ -x "$p" ] && launcher="$p" && break
+    done
+    if [ -z "$launcher" ] || ! python3 -c "import gi; gi.require_version('Atspi','2.0')" 2>/dev/null; then
+        echo "SKIP  a11y: needs at-spi2-core and python3-gi with Atspi"
+        return
+    fi
+    cat >"$WORK/a11y-inner.sh" <<IN
+echo "\$DBUS_SESSION_BUS_ADDRESS" >"$WORK/a11y-bus"
+"$launcher" --launch-immediately >/dev/null 2>&1 &
+sleep 1
+exec "\$@"
+IN
+    local spec name file clicks out
+    for spec in "start window|-|" "pdf reader, panels open|$FX/plain.pdf|28,27 638,791 700,791" \
+        "epub reader with a mark, panels open|$FX/scholar.epub|mark 28,27 151,791 229,791"; do
+        IFS='|' read -r name file clicks <<<"$spec"
+        rm -f "$WORK/a11y-bus"
+        A11Y_ON=1 start_app "$file"
+        if [ "$file" = - ]; then sleep 5; else reader_window >/dev/null; sleep 4; fi
+        for c in $clicks; do
+            if [ "$c" = mark ]; then
+                xdotool mousemove 286 201 mousedown 1 mousemove 600 201 mousemove 968 201 mouseup 1
+                sleep 1
+                xdotool key 1
+            else
+                xdotool mousemove "${c%,*}" "${c#*,}" click 1
+            fi
+            sleep 1.2
+        done
+        out="$(DBUS_SESSION_BUS_ADDRESS="$(cat "$WORK/a11y-bus" 2>/dev/null)" timeout 60 python3 -I "$HERE/a11y_names.py" -v 2>&1)"; echo "$out" >>"$WORK/a11y.txt" # every name, for review with SMOKE_KEEP
+        check "a11y: every button in the $name has a name for screen readers" \
+            "$([[ "$out" == *"unnamed: 0"* && "$out" != *"buttons: 0"* ]] && echo 1 || echo 0)" "($(echo "$out" | grep -v '^  seen' | tail -6 | tr '\n' ' '))"
+        stop_app
+    done
+}
+
 want() { [ -z "${SMOKE_CASES:-}" ] || [[ " $SMOKE_CASES " == *" $1 "* ]]; }
 want plain && run_pdf_case plain plain.pdf y 2 "Pack my box with five dozen liquor jugs."
 want cropbox && run_pdf_case cropbox cropbox.pdf y 2 "Pack my box with five dozen liquor jugs."
@@ -1755,6 +1798,7 @@ want backup && run_backup_case
 want versions && run_versions_case
 want preferences && run_preferences_case
 want cite && run_cite_case
+want a11y && run_a11y_case
 
 echo
 if [ "$FAILS" -eq 0 ]; then echo "smoke: all passed"; else echo "smoke: $FAILS failed"; exit 1; fi

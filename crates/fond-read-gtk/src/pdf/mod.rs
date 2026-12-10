@@ -866,6 +866,37 @@ fn build_reader(
     zoom::install_zoom(&ui);
     if !is_pane {
         header_end.prepend(&view_menu::build_view_menu(&ui));
+        let (paned, stack, split, notes, notebook, bar) = (
+            ui.paned.clone(),
+            ui.view_stack.clone(),
+            ui.split_paned.clone(),
+            ui.notes_paned.clone(),
+            ui.notebook_paned.clone(),
+            statusbar.clone(),
+        );
+        let (paged, continuous) = (ui.scroll.clone(), ui.continuous_scroll.clone());
+        crate::reader_host::set_tab_focus_regions(&reader_tab, move || {
+            // The page views take focus as a whole: moving it into one would scroll to
+            // whatever focusable thing sits furthest in. Reading view keeps its text caret.
+            let page: Option<gtk4::Widget> = match stack.visible_child_name().as_deref() {
+                Some("paged") => Some(paged.clone().upcast()),
+                Some("continuous") => Some(continuous.clone().upcast()),
+                _ => stack.visible_child(),
+            };
+            if let Some(page) = page.as_ref().filter(|p| p.is::<gtk4::ScrolledWindow>()) {
+                if stack.visible_child_name().as_deref() != Some("text") {
+                    page.set_focusable(true);
+                }
+            }
+            vec![
+                paned.start_child(),
+                page,
+                split.end_child(),
+                notes.end_child(),
+                notebook.end_child(),
+                Some(bar.clone().upcast()),
+            ]
+        });
     }
     view_modes::install_view_modes(&ui);
     page_entry::install_page_entry(&ui);

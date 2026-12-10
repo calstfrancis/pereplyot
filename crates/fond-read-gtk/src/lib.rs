@@ -56,6 +56,7 @@ pub mod print;
 pub mod reader_host;
 pub mod refindex;
 pub mod reflow;
+pub mod shortcuts;
 pub mod store;
 mod style;
 pub use style::ensure_public as install_styles;
@@ -601,6 +602,16 @@ pub(crate) fn set_document_menu(
 }
 
 /// A status-bar toggle in house style: its label is the function's name, bold while it is on.
+/// A scrolled pane a screen reader announces by `name` when focus moves into it (F6). A plain
+/// ScrolledWindow has the generic role, which GTK 4.14+ will not let carry a name.
+pub(crate) fn named_pane(name: &str) -> gtk4::ScrolledWindow {
+    let pane = gtk4::ScrolledWindow::builder()
+        .accessible_role(gtk4::AccessibleRole::Group)
+        .build();
+    pane.update_property(&[gtk4::accessible::Property::Label(name)]);
+    pane
+}
+
 pub(crate) fn named_toggle(toggle: &gtk4::ToggleButton, name: &str) {
     toggle.add_css_class("flat");
     toggle.add_css_class("status-name");

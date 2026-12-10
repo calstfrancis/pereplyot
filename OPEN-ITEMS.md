@@ -22,6 +22,22 @@ Written 2026-10-12, after v0.17.1 "Steady Page"; updated for 0.17.2. None of the
 
 Reader chrome has minimum widths of about 705 / 964 / 1050 px depending on mode. Cal chose to keep the defaults. The default window is 1000 px and the smoke-test coordinates depend on it, so any narrow-layout work must keep chrome narrow at the default size.
 
+## 4. Screen-reader walk-through (UI clarity Phase 7)
+
+**Checked automatically** (`tests/smoke/run.sh`, case `a11y`, through AT-SPI as Orca sees it): every
+showing button, toggle, check box and drop-down has a name, in the start window, the PDF reader and
+the EPUB reader (with a mark, all panels open). F6 / Shift+F6 was checked the same way: header →
+contents → page → notes → notebook → status bar, each pane announced by name.
+
+**Not yet done:** a live Orca run of open → highlight → cite → export. Things to listen for:
+- A PDF page view is a picture; Reading view (T) is the text a screen reader can read. Does Orca
+  say so, or should the page view announce "press T for the text"?
+- The EPUB's text comes through WebKit's own accessibility tree, which these checks don't reach.
+- F6 lands on a pane as a whole (Tab then moves into it); confirm that reads well.
+- Toasts (Copied, Saved) are announced only if Orca reads libadwaita toasts.
+
+**Priority:** before 1.0. Needs a person with Orca; none of it can be judged headless.
+
 ## Done in 0.17.2 "Mended Spine"
 
 The smaller follow-ups: the unlocked-PDF copy is removed on tab close and carries the outline and page labels (kept in a `.json` beside it); dialogs resolve the tab's window when opened (`HostWindow`); Reading mode's typography button replaces Rotate so the window stays at 1000 px; `capture-screenshots.sh` targets the website's real layout (the site has no Pereplyot section yet, so nothing to publish there).

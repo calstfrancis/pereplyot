@@ -251,6 +251,8 @@ pub fn show_annotations_dialog(
         let delete_button = gtk4::Button::from_icon_name("user-trash-symbolic");
         delete_button.add_css_class("flat");
         delete_button.set_tooltip_text(Some("Delete this annotation"));
+        delete_button
+            .update_property(&[gtk4::accessible::Property::Label("Delete this annotation")]);
         header_row.append(&delete_button);
         outer.append(&header_row);
 

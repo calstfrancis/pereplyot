@@ -49,7 +49,7 @@ pub(super) fn open(ui: &PdfUi) {
     }
     add(
         "Caret browsing on the page (select with the keyboard)",
-        "F7",
+        crate::shortcuts::CARET.keys,
         {
             let ui = ui.clone();
             Rc::new(move || caret::toggle(&ui))
@@ -97,12 +97,24 @@ pub(super) fn open(ui: &PdfUi) {
             Rc::new(move || super::layers_ui::remove(&ui4, &name))
         });
     }
-    add("Print…", "Ctrl+P", {
+    add("Keyboard shortcuts", crate::shortcuts::SHORTCUTS.keys, {
+        let window = ui.reader_window.clone();
+        Rc::new(move || crate::shortcuts::show(&window.get()))
+    });
+    add("Print…", crate::shortcuts::PRINT.keys, {
         let ui = ui.clone();
         Rc::new(move || selection::open_print(&ui.reader, &ui.reader_tab.window_handle()))
     });
-    add("Reading mode", "T", Rc::new(toggled(&ui.text_toggle)));
-    add("Notebook", "N", Rc::new(toggled(&ui.notebook_toggle)));
+    add(
+        "Reading mode",
+        crate::shortcuts::READING.keys,
+        Rc::new(toggled(&ui.text_toggle)),
+    );
+    add(
+        "Notebook",
+        crate::shortcuts::NOTEBOOK.keys,
+        Rc::new(toggled(&ui.notebook_toggle)),
+    );
     add("Notes sidebar", "", Rc::new(toggled(&ui.notes_toggle)));
     add(
         "Contents and thumbnails",
@@ -135,11 +147,23 @@ pub(super) fn open(ui: &PdfUi) {
         "View",
         Rc::new(clicked(&ui.invert_button)),
     );
-    add("Fit width", "Zoom", Rc::new(clicked(&ui.zoom_fit_width)));
+    add(
+        "Fit width",
+        crate::shortcuts::FIT_WIDTH.keys,
+        Rc::new(clicked(&ui.zoom_fit_width)),
+    );
     add("Fit page", "Zoom", Rc::new(clicked(&ui.zoom_fit_page)));
-    add("Zoom in", "Ctrl++", Rc::new(clicked(&ui.zoom_in)));
-    add("Zoom out", "Ctrl+−", Rc::new(clicked(&ui.zoom_out)));
-    add("Search in this document", "Ctrl+F", {
+    add(
+        "Zoom in",
+        crate::shortcuts::ZOOM_IN.keys,
+        Rc::new(clicked(&ui.zoom_in)),
+    );
+    add(
+        "Zoom out",
+        crate::shortcuts::ZOOM_OUT.keys,
+        Rc::new(clicked(&ui.zoom_out)),
+    );
+    add("Search in this document", crate::shortcuts::FIND.keys, {
         let entry = ui.search_entry.clone();
         Rc::new(move || {
             entry.grab_focus();
@@ -147,7 +171,7 @@ pub(super) fn open(ui: &PdfUi) {
     });
     add(
         "Bookmark this page",
-        "",
+        crate::shortcuts::BOOKMARK.keys,
         Rc::new(clicked(&ui.bookmark_button)),
     );
     add(
@@ -162,10 +186,14 @@ pub(super) fn open(ui: &PdfUi) {
     );
     add(
         "Back to where you followed a link from",
-        "Alt+←",
+        crate::shortcuts::BACK.keys,
         Rc::new(clicked(&ui.link_back)),
     );
-    add("Forward again", "Alt+→", Rc::new(clicked(&ui.link_forward)));
+    add(
+        "Forward again",
+        crate::shortcuts::FORWARD.keys,
+        Rc::new(clicked(&ui.link_forward)),
+    );
     if let Some(run) = ui.host.library_action() {
         add("Add to Library", "", run);
     }

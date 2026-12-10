@@ -79,6 +79,8 @@ pub(super) fn install_notes_sidebar(
                     let remove_button = gtk4::Button::from_icon_name("user-trash-symbolic");
                     remove_button.add_css_class("flat");
                     remove_button.set_tooltip_text(Some("Remove bookmark"));
+                    remove_button
+                        .update_property(&[gtk4::accessible::Property::Label("Remove bookmark")]);
                     row.append(&remove_button);
                     {
                         let reader = reader.clone();
@@ -205,6 +207,9 @@ pub(super) fn install_notes_sidebar(
                 let delete_button = gtk4::Button::from_icon_name("user-trash-symbolic");
                 delete_button.add_css_class("flat");
                 delete_button.set_tooltip_text(Some("Delete this annotation"));
+                delete_button.update_property(&[gtk4::accessible::Property::Label(
+                    "Delete this annotation",
+                )]);
                 header_box.append(&delete_button);
                 outer.append(&header_box);
 

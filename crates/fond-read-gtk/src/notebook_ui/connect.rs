@@ -124,6 +124,7 @@ pub fn rows(hash: &str, id: &str) -> gtk4::Box {
         drop.add_css_class("flat");
         drop.add_css_class("circular");
         drop.set_tooltip_text(Some("Remove this connection"));
+        drop.update_property(&[gtk4::accessible::Property::Label("Remove this connection")]);
         drop.connect_clicked(move |_| connections::edit(|c| c.remove(&conn_id)));
         row.append(&drop);
         list.append(&row);

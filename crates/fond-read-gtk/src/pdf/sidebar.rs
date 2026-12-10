@@ -200,7 +200,7 @@ pub(super) fn build_sidebar(
     notes_rows.set_margin_bottom(6);
     notes_rows.set_margin_start(6);
     notes_rows.set_margin_end(6);
-    let notes_scroll = gtk4::ScrolledWindow::new();
+    let notes_scroll = crate::named_pane("Notes and highlights");
     notes_scroll.set_policy(gtk4::PolicyType::Never, gtk4::PolicyType::Automatic);
     notes_scroll.set_child(Some(&notes_rows));
 

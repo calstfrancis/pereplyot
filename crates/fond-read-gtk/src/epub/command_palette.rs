@@ -59,7 +59,11 @@ pub(super) fn open(ui: &EpubUi) {
             Rc::new(move || run(&window.get())),
         );
     }
-    add("Print…", "Ctrl+P", {
+    add("Keyboard shortcuts", crate::shortcuts::SHORTCUTS.keys, {
+        let window = ui.reader_tab.window_handle();
+        Rc::new(move || crate::shortcuts::show(&window.get()))
+    });
+    add("Print…", crate::shortcuts::PRINT.keys, {
         let ui = ui.clone();
         Rc::new(move || {
             highlights::open_print(
@@ -72,18 +76,38 @@ pub(super) fn open(ui: &EpubUi) {
     });
     add("Contents", "", toggle(&ui.sidebar_toggle));
     add("Notes sidebar", "", toggle(&ui.notes_toggle));
-    add("Notebook", "N", toggle(&ui.notebook_toggle));
+    add(
+        "Notebook",
+        crate::shortcuts::NOTEBOOK.keys,
+        toggle(&ui.notebook_toggle),
+    );
     add(
         "Paginated mode (turn pages)",
         "View",
         toggle(&ui.paged_toggle),
     );
-    add("Search in this book", "Ctrl+F", toggle(&ui.search_toggle));
+    add(
+        "Search in this book",
+        crate::shortcuts::FIND.keys,
+        toggle(&ui.search_toggle),
+    );
     add("Previous chapter", "←", click(&ui.prev));
     add("Next chapter", "→", click(&ui.next));
-    add("Bookmark this chapter", "B", click(&ui.bookmark_button));
-    add("Larger text", "Ctrl++", click(&ui.zoom_in_button));
-    add("Smaller text", "Ctrl+−", click(&ui.zoom_out_button));
+    add(
+        "Bookmark this chapter",
+        crate::shortcuts::BOOKMARK.keys,
+        click(&ui.bookmark_button),
+    );
+    add(
+        "Larger text",
+        crate::shortcuts::LARGER.keys,
+        click(&ui.zoom_in_button),
+    );
+    add(
+        "Smaller text",
+        crate::shortcuts::SMALLER.keys,
+        click(&ui.zoom_out_button),
+    );
 
     let go = {
         let reader = ui.reader.clone();

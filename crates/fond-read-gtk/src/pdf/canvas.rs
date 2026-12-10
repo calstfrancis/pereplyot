@@ -62,7 +62,7 @@ pub(super) fn build_canvas(reader: &Rc<RefCell<ReaderState>>) -> CanvasParts {
     right_overlay.set_visible(false);
     right_picture.set_visible(true);
     spread_box.append(&right_overlay);
-    let scroll = gtk4::ScrolledWindow::new();
+    let scroll = crate::named_pane("Page");
     scroll.set_child(Some(&spread_box));
     scroll.set_vexpand(true);
     scroll.set_hexpand(true);
@@ -73,7 +73,7 @@ pub(super) fn build_canvas(reader: &Rc<RefCell<ReaderState>>) -> CanvasParts {
     let continuous_box = gtk4::Box::new(Orientation::Vertical, CONTINUOUS_PAGE_GAP as i32);
     continuous_box.set_margin_top(CONTINUOUS_PAGE_GAP as i32);
     continuous_box.set_margin_bottom(CONTINUOUS_PAGE_GAP as i32);
-    let continuous_scroll = gtk4::ScrolledWindow::new();
+    let continuous_scroll = crate::named_pane("Pages");
     continuous_scroll.set_child(Some(&continuous_box));
     continuous_scroll.set_vexpand(true);
     continuous_scroll.set_hexpand(true);

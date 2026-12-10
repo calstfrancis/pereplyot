@@ -36,7 +36,7 @@ pub(super) fn install_keys(ui: &EpubUi) {
         let notebook_toggle = notebook_toggle.clone();
         let reader = reader.clone();
         let zoom_in_key = zoom_in_button.clone();
-        let mark_selection = ui.mark_selection.clone();
+        let mark_key = ui.mark_key.clone();
         let zoom_out_key = zoom_out_button.clone();
         crate::reader_host::set_tab_key_handler(reader_tab, move |keyval, modifiers| {
             if (keyval == gdk::Key::z || keyval == gdk::Key::Z)
@@ -105,7 +105,7 @@ pub(super) fn install_keys(ui: &EpubUi) {
                     _ => None,
                 };
                 if let Some(i) = index {
-                    mark_selection(i);
+                    mark_key(i);
                     return glib::Propagation::Stop;
                 }
             }

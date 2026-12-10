@@ -309,6 +309,7 @@ fn show_epub_reader_prepared(
         undo_button,
         redo_button,
         style_drop,
+        palette,
         palette_choice,
         mode_change,
         typography_button,
@@ -360,7 +361,7 @@ fn show_epub_reader_prepared(
     notes_rows.set_margin_bottom(6);
     notes_rows.set_margin_start(6);
     notes_rows.set_margin_end(6);
-    let notes_scroll = gtk4::ScrolledWindow::new();
+    let notes_scroll = crate::named_pane("Notes and highlights");
     notes_scroll.set_policy(gtk4::PolicyType::Never, gtk4::PolicyType::Automatic);
     notes_scroll.set_child(Some(&notes_rows));
 
@@ -558,8 +559,29 @@ fn show_epub_reader_prepared(
             apply_mark(style_kind(&style_drop), color, None);
         })
     };
+    // 1–4 mark a selection; with nothing selected they choose the colour, as in a PDF.
+    let mark_key: Rc<dyn Fn(usize)> = {
+        let (mark_selection, view, palette) =
+            (mark_selection.clone(), web_view.clone(), palette.clone());
+        Rc::new(move |i| {
+            let (mark_selection, palette) = (mark_selection.clone(), palette.clone());
+            view.evaluate_javascript(
+                "String(!window.getSelection() || window.getSelection().isCollapsed)",
+                None,
+                None,
+                gio::Cancellable::NONE,
+                move |result| {
+                    if result.is_ok_and(|v| v.to_str() == "true") {
+                        crate::palette::select_color(&palette, true, i);
+                    } else {
+                        mark_selection(i);
+                    }
+                },
+            );
+        })
+    };
     let ui = ui::EpubUi {
-        mark_selection: mark_selection.clone(),
+        mark_key,
         title: title.to_string(),
         host: host.clone(),
         reader: reader.clone(),
@@ -656,6 +678,27 @@ fn show_epub_reader_prepared(
     }
     keys::install_keys(&ui);
     header_end.prepend(&view_menu::build_view_menu(&ui));
+    {
+        let (paned, view, notes, notebook, bar) = (
+            paned.clone(),
+            web_view.clone(),
+            notes_paned.clone(),
+            notebook_paned.clone(),
+            cite_slot.parent(),
+        );
+        crate::reader_host::set_tab_focus_regions(&reader_tab, move || {
+            vec![
+                paned.start_child(),
+                Some(view.clone().upcast()),
+                notes.end_child(),
+                notebook.end_child(),
+                bar.clone(),
+            ]
+        });
+    }
+    if let Some(bar) = cite_slot.parent() {
+        crate::label_icon_buttons(&bar);
+    }
     toggles::install_sidebar_toggles(&ui);
 
     chapter_load::install_chapter_load(

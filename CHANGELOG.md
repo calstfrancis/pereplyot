@@ -14,6 +14,8 @@
 - **The status bar names its panels:** *Reading*, *Notes* and *Notebook*, each bold while it is on. The notes list's button moved there from the header, and the notebook's pencil icon became its name.
 - **EPUBs look and mark like PDFs.** The same header (View, the `A 1 2 3 4` palette, the mark style) and the same named status-bar toggles (*Pages*, *Notes*, *Notebook*, with *Aa* for the text's look). Choose a colour and each selection is marked at once, in the style the drop-down picks; leave it on **A** and a selection offers its menu as before. 1–4 mark a selection made with the keyboard. The *Apply* button and the mode drop-down are gone. The EPUB's View menu holds scrolling or pages, text size (with the current size), page colours, the panel layouts and Fullscreen; text size left the ≡ menu, and the moon button left the status bar for View → Page colours.
 - **Fullscreen moved into View** (and F11), so the header has one button fewer.
+- **Every button has a name for screen readers**, including the note rows' delete and bookmark buttons, pinned figures and notebook cards; the smoke test now checks this through the accessibility tree, as Orca sees it. The page counter is announced as "Page numbering", the button it is.
+- **The History list's second lines are easier to read**: their dimmed text was below the 4.5:1 contrast minimum in light mode.
 - **The zoom shows as a percentage** between − and +; clicking it offers Fit width, Fit page and 100%.
 - **The reader's own Maximize button is gone;** the window's title-bar controls already do it.
 - **The sidebar tab "More" is now "References",** after what it mostly holds; the index and the figure list are still in its menu.
@@ -24,6 +26,9 @@
 
 - **A Cite button in the reader's status bar** (Ctrl+Shift+C), in PDFs and EPUBs. It shows the document's title, authors and year, and offers everything citing needs in one place: copy a footnote or reference (at the page you're on), copy the BibTeX or the `@key`, save a `.bib` or `.ris` file for Zotero, JabRef, Mendeley, EndNote or any other reference manager, add the document to Kartoteka, or edit its details. A document without details says so and offers *Add details…*.
 - **Clicking a PDF's title** in the header opens its Document details.
+- **A Keyboard shortcuts window** (Ctrl+?, or menu → *Keyboard shortcuts*, or Ctrl+K), listing every reader key by what it does, with which reader it applies to. Ctrl+K's key hints come from the same list, so the two always agree.
+- **F6 and Shift+F6 move between panels** — contents, page, notes, notebook, status bar, header — and a screen reader names each pane as focus lands in it.
+- **In an EPUB, 1–4 with nothing selected choose the colour**, as they do in a PDF.
 - **A Library card's right-click menu** has *Copy BibTeX*, and *Add to Kartoteka* when Kartoteka is installed.
 - **Look-up sites can be edited in Preferences → Citations** — add one (a name and an address with `{q}` where the words go), remove one, or restore the starting set. They used to live only in `config.json`.
 - **Ctrl+,** opens Preferences, and the menu shows the shortcuts for Open and Preferences.

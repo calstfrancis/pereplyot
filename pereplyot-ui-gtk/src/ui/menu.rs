@@ -85,6 +85,7 @@ pub fn build(widgets: &Rc<Widgets>) -> gtk4::Popover {
         ],
         &[
             ("Open the sample document", "", "win.sample"),
+            ("Keyboard shortcuts", "Ctrl+?", "win.shortcuts"),
             ("What's new…", "", "win.whats-new"),
             ("About Pereplyot", "", "win.about"),
         ],

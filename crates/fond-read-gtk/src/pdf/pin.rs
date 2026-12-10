@@ -278,6 +278,7 @@ pub(super) fn deliver(reader: &Rc<RefCell<ReaderState>>, done: &Rendered) -> boo
     close.add_css_class("flat");
     close.add_css_class("circular");
     close.set_tooltip_text(Some("Unpin"));
+    close.update_property(&[gtk4::accessible::Property::Label("Unpin")]);
     let grip = gtk4::Box::new(Orientation::Horizontal, 0);
     grip.add_css_class("figure-grip");
     grip.set_cursor_from_name(Some("grab"));

@@ -52,6 +52,7 @@ pub fn build(app: &adw::Application, config: Config) -> Rc<Widgets> {
 
     let open_button = gtk4::Button::from_icon_name("document-open-symbolic");
     open_button.set_tooltip_text(Some("Open a PDF or EPUB"));
+    open_button.update_property(&[gtk4::accessible::Property::Label("Open a PDF or EPUB")]);
     open_button.set_action_name(Some("win.open"));
 
     // Library: intentionally-added documents, cards in a plain FlowBox. Nothing lands here
@@ -378,6 +379,7 @@ fn show_palette(widgets: &Rc<Widgets>, stack: &adw::ViewStack) {
     list.push(action("Markdown notes folder…", "", "markdown-notes"));
     list.push(action("Backup and sync…", "", "backup"));
     list.push(action("Earlier versions of notes…", "", "note-versions"));
+    list.push(action("Keyboard shortcuts", "Ctrl+?", "shortcuts"));
     list.push(action("What's new…", "", "whats-new"));
     list.push(action("About Pereplyot", "", "about"));
     for (label, name) in [("System", "system"), ("Light", "light"), ("Dark", "dark")] {
@@ -616,6 +618,20 @@ fn install_actions(app: &adw::Application, widgets: &Rc<Widgets>) {
     }
     window.add_action(&whats_new_action);
 
+    let shortcuts_action = gio::SimpleAction::new("shortcuts", None);
+    {
+        let widgets = widgets.clone();
+        shortcuts_action.connect_activate(move |_, _| {
+            let over = widgets
+                .window
+                .application()
+                .and_then(|app| app.active_window())
+                .unwrap_or_else(|| widgets.window.clone().upcast());
+            fond_read_gtk::shortcuts::show(&over);
+        });
+    }
+    window.add_action(&shortcuts_action);
+
     let about_action = gio::SimpleAction::new("about", None);
     {
         let widgets = widgets.clone();
@@ -671,6 +687,7 @@ fn install_actions(app: &adw::Application, widgets: &Rc<Widgets>) {
 
     app.set_accels_for_action("win.open", &["<Control>o"]);
     app.set_accels_for_action("win.preferences", &["<Control>comma"]);
+    app.set_accels_for_action("win.shortcuts", &["<Control>question"]);
 }
 
 /// Dropping a whole folder's worth of books would start that many readers at once.
@@ -1286,6 +1303,12 @@ fn rebuild_history(widgets: &Rc<Widgets>) {
                 add_to_library(&handler_widgets, &entry);
             });
         }
+        let name = if already_in_library {
+            "Already in Library"
+        } else {
+            "Add to Library"
+        };
+        add_button.update_property(&[gtk4::accessible::Property::Label(name)]);
         row.append(&add_button);
 
         widgets.history_box.append(&row);
