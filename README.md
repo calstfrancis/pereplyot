@@ -78,7 +78,7 @@ What it does today, in brief:
   only if you press *Look up online*, from CrossRef, arXiv or Open Library. Notes and references can be copied as
   footnotes or reference-list entries in SBL, Chicago, Turabian, APA, MLA and the rest, and notebook exports carry
   the bibliography their `@key` citations need.
-- **What this cites, and whether you own it.** The sidebar's **More** tab lists the document's references with
+- **What this cites, and whether you own it.** The sidebar's **References** tab lists the document's references with
   where each is cited, opens your copy at the page a citation names, and reads the back-of-book index and the figure
   and table list (a table can be copied as cells).
 - **Marks that follow a document** to a preprint, another edition or an OCR'd copy, found again by their words

@@ -54,6 +54,48 @@ fn activate_row(
     row
 }
 
+/// A row for a setting that is on or off: the name, and "On" or "Off" beside it, read from the
+/// config each time the menu opens so it can't go stale. Bold when on, like the theme rows.
+fn switch_row(
+    widgets: &Rc<Widgets>,
+    rows: &gtk4::Box,
+    popover: &gtk4::Popover,
+    label: &str,
+    action: &str,
+    read: fn(&crate::config::Config) -> bool,
+) -> gtk4::Button {
+    let row = activate_row(widgets, rows, popover, label, action);
+    let name = gtk4::Label::new(Some(label));
+    name.set_xalign(0.0);
+    name.set_hexpand(true);
+    let state = gtk4::Label::new(None);
+    state.add_css_class("dim-label");
+    let line = gtk4::Box::new(gtk4::Orientation::Horizontal, 12);
+    line.append(&name);
+    line.append(&state);
+    row.set_child(Some(&line));
+    let refresh = {
+        let (widgets, row, state) = (widgets.clone(), row.clone(), state.clone());
+        let label = label.to_string();
+        move || {
+            let on = read(&widgets.config.borrow());
+            state.set_text(if on { "On" } else { "Off" });
+            if on {
+                row.add_css_class("fond-toggle-active");
+            } else {
+                row.remove_css_class("fond-toggle-active");
+            }
+            row.update_property(&[gtk4::accessible::Property::Label(&format!(
+                "{label}: {}",
+                if on { "on" } else { "off" }
+            ))]);
+        }
+    };
+    refresh();
+    popover.connect_show(move |_| refresh());
+    row
+}
+
 pub fn build(widgets: &Rc<Widgets>) -> gtk4::Popover {
     let rows = gtk4::Box::new(gtk4::Orientation::Vertical, 2);
     rows.set_margin_top(6);
@@ -111,22 +153,24 @@ pub fn build(widgets: &Rc<Widgets>) -> gtk4::Popover {
         "Highlight labels…",
         "win.highlight-labels",
     );
-    let resurface = activate_row(
+    let resurface = switch_row(
         widgets,
         &rows,
         &popover,
-        "Resurface highlights (on/off)",
+        "Resurface highlights",
         "win.resurface",
+        |c| c.resurface,
     );
     resurface.set_tooltip_text(Some(
         "Show a few highlights from past reading on the Library page, a different few each day",
     ));
-    let patterns = activate_row(
+    let patterns = switch_row(
         widgets,
         &rows,
         &popover,
-        "Textures on highlights (on/off)",
+        "Textures on highlights",
         "win.patterns",
+        |c| c.patterns,
     );
     patterns.set_tooltip_text(Some(
         "Give each of the four colours its own hatching or dots, so they can be told apart without colour",

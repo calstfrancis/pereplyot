@@ -30,6 +30,7 @@ pub fn build(app: &adw::Application, config: Config) -> Rc<Widgets> {
     app.style_manager().set_color_scheme(config.color_scheme());
     fond_read_gtk::palette::set_highlight_labels(&config.highlight_labels);
     fond_read_gtk::palette::set_patterns(config.patterns);
+    crate::kartoteka::probe();
 
     // The shared reader host window (`fond-read-gtk`, also embedded in Kartoteka/Sputnik)
     // has no version of its own to show — only Pereplyot's makes sense here, so this app

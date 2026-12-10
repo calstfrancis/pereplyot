@@ -92,7 +92,7 @@ pub(super) fn build_sidebar(
     sidebar_tabs_row.set_homogeneous(true);
     sidebar_tabs_row.append(&outline_tab_toggle);
     sidebar_tabs_row.append(&thumbnails_tab_toggle);
-    let references_tab_toggle = gtk4::ToggleButton::with_label("More");
+    let references_tab_toggle = gtk4::ToggleButton::with_label("References");
     references_tab_toggle.set_tooltip_text(Some(
         "References (what this cites, and which you own), the back-of-book index, and figures and tables",
     ));

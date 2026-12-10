@@ -540,7 +540,7 @@ fn figures_tab(
     (page, trigger)
 }
 
-/// The sidebar's "More" tab: the document's references, its back-of-book index, and its figures and
+/// The sidebar's "References" tab: the document's references, its back-of-book index, and its figures and
 /// tables, one at a time under a chooser.
 pub(super) fn build_more_tab(
     reader: &Rc<RefCell<ReaderState>>,

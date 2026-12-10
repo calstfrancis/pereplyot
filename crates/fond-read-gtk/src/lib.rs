@@ -500,6 +500,25 @@ pub fn popover_button(label: &str, destructive: bool) -> gtk4::Button {
     button
 }
 
+/// Opens this document's details over the tab's window, when the host keeps them.
+pub(crate) fn details_runner(
+    host: &Rc<dyn ReaderHost>,
+    window: &reader_host::HostWindow,
+) -> Option<Rc<dyn Fn()>> {
+    let run = host.details_action()?;
+    let window = window.clone();
+    Some(Rc::new(move || run(&window.get())))
+}
+
+/// Citing needs the document's details; says so with a button that opens them.
+pub(crate) fn ask_for_details(host: &Rc<dyn ReaderHost>, window: &reader_host::HostWindow) {
+    const MESSAGE: &str = "Add the document's details first";
+    match details_runner(host, window) {
+        Some(run) => host.notify_action(MESSAGE, "Add details", run),
+        None => host.notify(MESSAGE),
+    }
+}
+
 /// "Add to Library" and "Add to Kartoteka…" rows for a reader's More menu — the commands that
 /// used to be reachable only from Ctrl+K. Each row is shown only while the host offers its
 /// action (the document is not already in the library / has no citation key yet), judged each

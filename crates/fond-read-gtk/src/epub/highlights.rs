@@ -617,6 +617,7 @@ pub(super) fn show_epub_selection_popover(
         ] {
             let host = host.clone();
             let page = selection.page.clone();
+            let reader_window = reader_window.clone();
             row(
                 label,
                 Rc::new(move || {
@@ -628,11 +629,13 @@ pub(super) fn show_epub_selection_popover(
                             }
                             host.notify("Copied to clipboard");
                         }
-                        None => host.notify("Add the document's details first"),
+                        None => crate::ask_for_details(&host, &reader_window),
                     }
                 }),
             );
         }
+    } else if let Some(run) = crate::details_runner(host, reader_window) {
+        row("Add details to cite…", run);
     }
 
     {

@@ -17,8 +17,7 @@ pub(super) fn build_status_bar(
     notebook_toggle: &gtk4::ToggleButton,
     invert_button: &gtk4::ToggleButton,
     rotate_button: &gtk4::Button,
-    zoom_fit_page: &gtk4::Button,
-    zoom_fit_width: &gtk4::Button,
+    zoom_fit_menu: &gtk4::MenuButton,
     zoom_in: &gtk4::Button,
     zoom_out: &gtk4::Button,
     notes_toggle: &gtk4::ToggleButton,
@@ -31,8 +30,7 @@ pub(super) fn build_status_bar(
     let notebook_toggle = notebook_toggle.clone();
     let invert_button = invert_button.clone();
     let rotate_button = rotate_button.clone();
-    let zoom_fit_page = zoom_fit_page.clone();
-    let zoom_fit_width = zoom_fit_width.clone();
+    let zoom_fit_menu = zoom_fit_menu.clone();
     let zoom_in = zoom_in.clone();
     let zoom_out = zoom_out.clone();
     header_end.append(&notes_toggle);
@@ -101,8 +99,7 @@ pub(super) fn build_status_bar(
     statusbar.append(&typography_button);
     statusbar.append(&rotate_button);
     statusbar.append(&invert_button);
-    statusbar.append(&zoom_fit_width);
-    statusbar.append(&zoom_fit_page);
+    statusbar.append(&zoom_fit_menu);
     statusbar.append(&zoom_out);
     statusbar.append(&zoom_in);
     if let Some(footer_widget) = crate::reader_host::host_footer_widget() {

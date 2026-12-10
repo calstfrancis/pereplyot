@@ -8,10 +8,17 @@
 - **Restore uses the newest backup** without hunting for its folder; "Choose Another…" picks an older one.
 - **Reading on more than one computer** is in the same window. Choosing a sync folder (or stopping) closes Pereplyot and opens it again by itself, instead of asking you to restart.
 - **Conflict copies merge on their own,** at start-up and every hour while the notes are in a sync folder. The "Merge conflicts now" button is gone.
+- **Fit width and Fit page are one button** in the reader's status bar, opening a short menu. Fit width used to wear the Fullscreen icon, so the two were easy to mix up.
+- **The page-colours button** (normal, dark, sepia) shows a sun, not a moon, so it no longer looks like the app's dark theme.
+- **The reader's own Maximize button is gone;** the window's title-bar controls already do it.
+- **The sidebar tab "More" is now "References",** after what it mostly holds; the index and the figure list are still in its menu.
+- **"Resurface highlights" and "Textures on highlights"** in the main menu say whether they are on or off.
+- **"Add to Kartoteka…" only shows when Kartoteka is installed,** instead of offering a hand-off that could only fail.
 
 ### Added
 
 - **A quiet "Not backed up" caption** on the status bar while your notes are on this computer alone, and "Backup failed" if the last automatic backup did not work. Either opens the Backup and sync window; neither shows when all is well.
+- **"Add details to cite…"** in the selection menu, when a document has no details yet. "Copy as footnote" and "Copy as reference" used to stay hidden until then, with Ctrl+K as the only way to the details; a citation copied without them now offers an **Add details** button too.
 
 ## [0.30.1] "Plain Stitch" — 2026-12-05 — Print keeps text as text, on the suite's shared print window
 

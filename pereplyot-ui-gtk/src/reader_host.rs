@@ -242,6 +242,11 @@ impl ReaderHost for LocalReaderHost {
         if LocalMeta::load(&self.hash).citation_key.is_some() {
             return None;
         }
+        let installed = crate::kartoteka::installed();
+        crate::kartoteka::probe();
+        if installed == Some(false) {
+            return None;
+        }
         let path = fond_read_gtk::history::load()
             .into_iter()
             .find(|e| e.hash == self.hash)?

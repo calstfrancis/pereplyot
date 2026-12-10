@@ -482,9 +482,7 @@ pub(super) fn copy_citation(ctx: &MarkCtx, form: crate::CiteForm) {
     };
     match ctx.host.cite_text(form, &locator) {
         Some(text) => copy_to_clipboard(&ctx.host, &text),
-        None => ctx
-            .host
-            .notify("Add the document's details first (Ctrl+K, Document details)"),
+        None => crate::ask_for_details(&ctx.host, &ctx.reader_window),
     }
 }
 
@@ -660,6 +658,8 @@ pub(super) fn show_selection_popover(
             let ctx = ctx.clone();
             rows.append(&action(label, Rc::new(move || copy_citation(&ctx, form))));
         }
+    } else if let Some(run) = crate::details_runner(&ctx.host, &ctx.reader_window) {
+        rows.append(&action("Add details to cite…", run));
     }
     {
         let ctx = ctx.clone();

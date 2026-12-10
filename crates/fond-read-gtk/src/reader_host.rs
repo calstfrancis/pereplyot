@@ -242,15 +242,6 @@ fn wire_host(host: &gtk4::Window, set_content: impl FnOnce(&adw::ToolbarView)) -
         header.pack_end(&menu);
     }
 
-    let maximize_button = gtk4::Button::from_icon_name("window-maximize-symbolic");
-    maximize_button.add_css_class("flat");
-    maximize_button.set_tooltip_text(Some("Maximize window"));
-    {
-        let host = host.clone();
-        maximize_button.connect_clicked(move |_| host.maximize());
-    }
-    header.pack_end(&maximize_button);
-
     let fullscreen_button = gtk4::Button::from_icon_name("view-fullscreen-symbolic");
     fullscreen_button.add_css_class("flat");
     fullscreen_button.set_tooltip_text(Some("Fullscreen (F11)"));
@@ -272,8 +263,8 @@ fn wire_host(host: &gtk4::Window, set_content: impl FnOnce(&adw::ToolbarView)) -
     let header_end = gtk4::Box::new(gtk4::Orientation::Horizontal, 6);
     header.pack_start(&header_start);
     header.set_title_widget(Some(&header_title));
-    // Packed after maximize/fullscreen above, so (pack_end's reversed order) it lands just
-    // left of them — window-level controls stay outermost, tab controls stay inward.
+    // Packed after fullscreen above, so (pack_end's reversed order) it lands just
+    // left of it — window-level controls stay outermost, tab controls stay inward.
     header.pack_end(&header_end);
     let header_slots = HeaderSlots {
         start: header_start,
