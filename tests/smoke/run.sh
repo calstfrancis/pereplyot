@@ -1116,7 +1116,7 @@ run_pages_case() {
     w="$(reader_window)" || { check "pages: reader window opens" 0 "(log: $(head -c 300 "$WORK/app.log"))"; stop_app; return; }
     sleep 4
     xdotool windowfocus "$w" 2>/dev/null
-    xdotool mousemove 47 791 click 1
+    xdotool mousemove 107 791 click 1
     sleep 2
     screenshot "$WORK/pg-1.png"
     local spread
@@ -1671,6 +1671,45 @@ run_preferences_case() {
     stop_app
 }
 
+# The Cite button: with no details it offers to add them; with a record, Save as BibTeX writes a
+# .bib beside the document (a copy in $WORK, so nothing lands in the repo) that holds the record.
+run_cite_case() {
+    rm -rf "$WORK/cite" && mkdir -p "$WORK/cite" && cp "$FX/plain.pdf" "$WORK/cite/plain.pdf"
+    start_app "$WORK/cite/plain.pdf"
+    local w
+    w="$(reader_window)" || { check "cite: reader opens" 0; stop_app; return; }
+    sleep 3
+    stop_app
+    local rec
+    rec="$(find "$WORK/h/data/pereplyot/bib" -name '*.json' 2>/dev/null | head -1)"
+    check "cite: a record is made on first open" "$([ -n "$rec" ] && echo 1 || echo 0)"
+    [ -n "$rec" ] || return
+    python3 - "$rec" <<'PY'
+import json, sys
+p = sys.argv[1]
+d = json.load(open(p))
+d.update(kind="article", title="On Faith & Reason", authors=["Author, Alice", "Writer, Bob B."],
+         year=2019, container="Journal of Examples", pages="45-67")
+json.dump(d, open(p, "w"))
+PY
+    start_app "$WORK/cite/plain.pdf" keep
+    w="$(reader_window)" || { check "cite: reader reopens" 0; stop_app; return; }
+    sleep 3
+    xdotool mousemove 500 400 click 1
+    xdotool key ctrl+shift+c
+    sleep 1
+    screenshot "$WORK/cite-popover.png"
+    xdotool mousemove 443 655 click 1
+    sleep 2
+    xdotool key Return
+    sleep 2
+    local bib
+    bib="$(find "$WORK/cite" -name '*.bib' | head -1)"
+    check "cite: Ctrl+Shift+C, Save as BibTeX writes a .bib beside the document" "$([ -n "$bib" ] && echo 1 || echo 0)"
+    check "cite: the .bib holds the record, escaped" "$(grep -q '^@article{.*,$' "$bib" 2>/dev/null && grep -q 'title = {On Faith \\& Reason}' "$bib" && grep -q 'pages = {45--67}' "$bib" && echo 1 || echo 0)" "$(head -3 "$bib" 2>/dev/null | tr '\n' ' ')"
+    stop_app
+}
+
 want() { [ -z "${SMOKE_CASES:-}" ] || [[ " $SMOKE_CASES " == *" $1 "* ]]; }
 want plain && run_pdf_case plain plain.pdf y 2 "Pack my box with five dozen liquor jugs."
 want cropbox && run_pdf_case cropbox cropbox.pdf y 2 "Pack my box with five dozen liquor jugs."
@@ -1715,6 +1754,7 @@ want outside && run_outside_case
 want backup && run_backup_case
 want versions && run_versions_case
 want preferences && run_preferences_case
+want cite && run_cite_case
 
 echo
 if [ "$FAILS" -eq 0 ]; then echo "smoke: all passed"; else echo "smoke: $FAILS failed"; exit 1; fi
