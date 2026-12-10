@@ -377,6 +377,7 @@ fn show_palette(widgets: &Rc<Widgets>, stack: &adw::ViewStack) {
         })
     };
     list.push(action("Open a file…", "Ctrl+O", "open"));
+    list.push(action("Preferences…", "Ctrl+,", "preferences"));
     list.push(action("Highlight labels…", "", "highlight-labels"));
     list.push(action("Resurface highlights (on/off)", "", "resurface"));
     list.push(action("Textures on highlights (on/off)", "", "patterns"));
@@ -527,11 +528,20 @@ fn install_actions(app: &adw::Application, widgets: &Rc<Widgets>) {
     }
     window.add_action(&theme_action);
 
+    let preferences_action = gio::SimpleAction::new("preferences", None);
+    {
+        let widgets = widgets.clone();
+        preferences_action.connect_activate(move |_, _| {
+            crate::ui::preferences::show(&widgets, None, crate::ui::preferences::Page::Appearance)
+        });
+    }
+    window.add_action(&preferences_action);
+
     let labels_action = gio::SimpleAction::new("highlight-labels", None);
     {
         let widgets = widgets.clone();
         labels_action.connect_activate(move |_, _| {
-            crate::ui::highlight_labels::show(&widgets.window, widgets.config.clone())
+            crate::ui::preferences::show(&widgets, None, crate::ui::preferences::Page::Appearance)
         });
     }
     window.add_action(&labels_action);
@@ -539,15 +549,18 @@ fn install_actions(app: &adw::Application, widgets: &Rc<Widgets>) {
     let ocr_action = gio::SimpleAction::new("ocr-languages", None);
     {
         let widgets = widgets.clone();
-        ocr_action.connect_activate(move |_, _| crate::ui::ocr_languages::show(&widgets.window));
+        ocr_action.connect_activate(move |_, _| {
+            crate::ui::preferences::show(&widgets, None, crate::ui::preferences::Page::Reading)
+        });
     }
     window.add_action(&ocr_action);
 
     let markdown_action = gio::SimpleAction::new("markdown-notes", None);
     {
         let widgets = widgets.clone();
-        markdown_action
-            .connect_activate(move |_, _| crate::ui::markdown_notes::show(&widgets.window));
+        markdown_action.connect_activate(move |_, _| {
+            crate::ui::preferences::show(&widgets, None, crate::ui::preferences::Page::Files)
+        });
     }
     window.add_action(&markdown_action);
 
@@ -664,6 +677,7 @@ fn install_actions(app: &adw::Application, widgets: &Rc<Widgets>) {
     window.add_action(&patterns_action);
 
     app.set_accels_for_action("win.open", &["<Control>o"]);
+    app.set_accels_for_action("win.preferences", &["<Control>comma"]);
 }
 
 /// Dropping a whole folder's worth of books would start that many readers at once.

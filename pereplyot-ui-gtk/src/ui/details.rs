@@ -8,8 +8,6 @@ use libadwaita as adw;
 use libadwaita::prelude::*;
 use pereplyot_core::record::{split_authors, Kind, Record};
 
-use crate::config::Config;
-
 struct Form {
     kind: adw::ComboRow,
     title: adw::EntryRow,
@@ -76,7 +74,7 @@ impl Form {
     }
 }
 
-pub fn show(parent: &gtk4::Window, hash: &str) {
+pub fn show(parent: &gtk4::Window, hash: &str, widgets: &Rc<crate::ui::Widgets>) {
     let record = crate::bib_store::load(hash).unwrap_or_default();
     let window = adw::PreferencesWindow::builder()
         .title("Document details")
@@ -131,14 +129,24 @@ pub fn show(parent: &gtk4::Window, hash: &str) {
 
     let style_group = adw::PreferencesGroup::new();
     style_group.set_title("How it reads");
-    style_group.set_description(Some("Citation style applies to every document."));
     let styles = crate::cite::styles();
-    let style_row = adw::ComboRow::new();
+    let style_row = adw::ActionRow::new();
     style_row.set_title("Citation style");
-    let names: Vec<&str> = styles.iter().map(|s| s.label.as_str()).collect();
-    style_row.set_model(Some(&gtk4::StringList::new(&names)));
-    let current = Config::load().citation_style;
-    style_row.set_selected(styles.iter().position(|s| s.name == current).unwrap_or(0) as u32);
+    let change_style = gtk4::Button::with_label("Change…");
+    change_style.set_valign(gtk4::Align::Center);
+    change_style.set_tooltip_text(Some("The style is set in Preferences, for every document"));
+    style_row.add_suffix(&change_style);
+    style_row.set_activatable_widget(Some(&change_style));
+    {
+        let (widgets, window) = (widgets.clone(), window.clone());
+        change_style.connect_clicked(move |_| {
+            crate::ui::preferences::show(
+                &widgets,
+                Some(window.upcast_ref()),
+                crate::ui::preferences::Page::Citations,
+            )
+        });
+    }
     style_group.add(&style_row);
     let preview = gtk4::Label::new(None);
     preview.set_wrap(true);
@@ -181,22 +189,6 @@ pub fn show(parent: &gtk4::Window, hash: &str) {
     lookup_row.add_suffix(&lookup_button);
     lookup_row.set_activatable_widget(Some(&lookup_button));
     online.add(&lookup_row);
-    let offline = adw::SwitchRow::new();
-    offline.set_title("Never go online");
-    offline.set_subtitle("Hides this button");
-    offline.set_active(Config::load().never_online);
-    online.add(&offline);
-    online.set_visible(true);
-    lookup_row.set_visible(!offline.is_active());
-    {
-        let lookup_row = lookup_row.clone();
-        offline.connect_active_notify(move |s| {
-            let mut config = Config::load();
-            config.never_online = s.is_active();
-            config.save();
-            lookup_row.set_visible(!s.is_active());
-        });
-    }
 
     let summary_group = adw::PreferencesGroup::new();
     summary_group.set_title("Your summary");
@@ -247,18 +239,25 @@ pub fn show(parent: &gtk4::Window, hash: &str) {
     let styles = Rc::new(styles);
 
     let refresh = {
-        let (form, base, styles, style_row, preview) = (
+        let (form, base, styles, style_row, preview, widgets) = (
             form.clone(),
             base.clone(),
             styles.clone(),
             style_row.clone(),
             preview.clone(),
+            widgets.clone(),
         );
         Rc::new(move || {
             let r = form.read(&base.borrow());
-            let Some(style) = styles.get(style_row.selected() as usize) else {
+            let chosen = widgets.config.borrow().citation_style.clone();
+            let Some(style) = styles
+                .iter()
+                .find(|s| s.name == chosen)
+                .or_else(|| styles.first())
+            else {
                 return;
             };
+            style_row.set_subtitle(&style.label);
             if r.title.is_empty() {
                 preview.set_text("Add a title to see how it will be cited.");
                 return;
@@ -334,10 +333,20 @@ pub fn show(parent: &gtk4::Window, hash: &str) {
         let refresh = refresh.clone();
         form.kind.connect_selected_notify(move |_| refresh());
     }
-    {
-        let refresh = refresh.clone();
-        style_row.connect_selected_notify(move |_| refresh());
-    }
+    // Preferences may have changed the style or the online setting while it was open on top.
+    let follow_config = {
+        let (refresh, online, widgets) = (refresh.clone(), online.clone(), widgets.clone());
+        move || {
+            online.set_visible(!widgets.config.borrow().never_online);
+            refresh();
+        }
+    };
+    follow_config();
+    window.connect_is_active_notify(move |w| {
+        if w.is_active() {
+            follow_config();
+        }
+    });
 
     let hash = hash.to_string();
     window.connect_close_request(move |_| {
@@ -347,13 +356,6 @@ pub fn show(parent: &gtk4::Window, hash: &str) {
             .text(&buffer.start_iter(), &buffer.end_iter(), false)
             .trim()
             .to_string();
-        if let Some(style) = styles.get(style_row.selected() as usize) {
-            let mut config = Config::load();
-            if config.citation_style != style.name {
-                config.citation_style = style.name.clone();
-                config.save();
-            }
-        }
         if record.key.is_empty() && !record.title.is_empty() {
             record.key = crate::bib_store::generate_key(&record, &hash);
         }

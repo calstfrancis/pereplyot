@@ -1647,6 +1647,30 @@ run_autoadd_case() {
     stop_app
 }
 
+run_preferences_case() {
+    start_app -
+    local w
+    w="$(launcher_window)" || { check "preferences: launcher opens" 0; stop_app; return; }
+    sleep 1.5
+    xdotool windowfocus "$w" 2>/dev/null
+    xdotool key ctrl+comma
+    sleep 1.5
+    screenshot "$WORK/prefs.png"
+    check "preferences: Ctrl+, opens Preferences" "$([ -n "$(xdotool search --onlyvisible --name '^Preferences$' 2>/dev/null)" ] && echo 1 || echo 0)"
+    xdotool key Escape
+    sleep 1
+    check "preferences: Escape closes it" "$([ -z "$(xdotool search --onlyvisible --name '^Preferences$' 2>/dev/null)" ] && echo 1 || echo 0)"
+    xdotool windowfocus "$w" 2>/dev/null
+    xdotool key ctrl+k
+    sleep 1
+    xdotool type --delay 40 "Highlight labels"
+    sleep 0.8
+    xdotool key Return
+    sleep 1.5
+    check "preferences: the palette's Highlight labels opens them too" "$([ -n "$(xdotool search --onlyvisible --name '^Preferences$' 2>/dev/null)" ] && echo 1 || echo 0)"
+    stop_app
+}
+
 want() { [ -z "${SMOKE_CASES:-}" ] || [[ " $SMOKE_CASES " == *" $1 "* ]]; }
 want plain && run_pdf_case plain plain.pdf y 2 "Pack my box with five dozen liquor jugs."
 want cropbox && run_pdf_case cropbox cropbox.pdf y 2 "Pack my box with five dozen liquor jugs."
@@ -1690,6 +1714,7 @@ want patterns && run_patterns_case
 want outside && run_outside_case
 want backup && run_backup_case
 want versions && run_versions_case
+want preferences && run_preferences_case
 
 echo
 if [ "$FAILS" -eq 0 ]; then echo "smoke: all passed"; else echo "smoke: $FAILS failed"; exit 1; fi

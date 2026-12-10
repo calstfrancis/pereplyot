@@ -4,6 +4,8 @@
 
 ### Changed
 
+- **Settings are in one Preferences window** (menu → *Preferences…*, or Ctrl+,), on four pages: Appearance, Reading, Citations and Files. The main menu now holds only actions. Theme, highlight colour names, textures, resurfacing, OCR languages and the Markdown notes folder moved there from the menu; the citation style and "Never go online" (now *Never look details up online*) moved there from each document's details, since they apply to every document.
+- **Document details** shows the citation style it previews in, with a *Change…* button that opens Preferences; the preview follows a change made there.
 - **Backup and sync is one window, and setting it up is one click.** "Backup…" and "Sync folder…" are now a single *Backup and sync…* window. It lists the Nextcloud, ownCloud, Dropbox, Syncthing, pCloud, MEGA, OneDrive, Seafile, Insync and Proton Drive folders it finds on the computer by name: choose one and the first backup runs straight away, then once a day. "Another folder or drive…" is there for anything else. The top line says when the last backup was made.
 - **Restore uses the newest backup** without hunting for its folder; "Choose Another…" picks an older one.
 - **Reading on more than one computer** is in the same window. Choosing a sync folder (or stopping) closes Pereplyot and opens it again by itself, instead of asking you to restart.
@@ -12,11 +14,12 @@
 - **The page-colours button** (normal, dark, sepia) shows a sun, not a moon, so it no longer looks like the app's dark theme.
 - **The reader's own Maximize button is gone;** the window's title-bar controls already do it.
 - **The sidebar tab "More" is now "References",** after what it mostly holds; the index and the figure list are still in its menu.
-- **"Resurface highlights" and "Textures on highlights"** in the main menu say whether they are on or off.
 - **"Add to Kartoteka…" only shows when Kartoteka is installed,** instead of offering a hand-off that could only fail.
 
 ### Added
 
+- **Look-up sites can be edited in Preferences → Citations** — add one (a name and an address with `{q}` where the words go), remove one, or restore the starting set. They used to live only in `config.json`.
+- **Ctrl+,** opens Preferences, and the menu shows the shortcuts for Open and Preferences.
 - **A quiet "Not backed up" caption** on the status bar while your notes are on this computer alone, and "Backup failed" if the last automatic backup did not work. Either opens the Backup and sync window; neither shows when all is well.
 - **"Add details to cite…"** in the selection menu, when a document has no details yet. "Copy as footnote" and "Copy as reference" used to stay hidden until then, with Ctrl+K as the only way to the details; a citation copied without them now offers an **Add details** button too.
 

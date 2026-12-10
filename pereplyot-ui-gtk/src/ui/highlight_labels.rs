@@ -8,17 +8,9 @@ use libadwaita::prelude::*;
 
 use crate::config::Config;
 
-pub fn show(parent: &adw::ApplicationWindow, config: Rc<RefCell<Config>>) {
-    let window = adw::PreferencesWindow::builder()
-        .title("Highlight labels")
-        .transient_for(parent)
-        .modal(true)
-        .default_width(520)
-        .default_height(520)
-        .search_enabled(false)
-        .build();
-
-    let page = adw::PreferencesPage::new();
+/// What each of the four colours means: one entry per colour beside its swatch, saved as typed,
+/// with "Reset" in the group's header.
+pub fn group(config: Rc<RefCell<Config>>) -> adw::PreferencesGroup {
     let group = adw::PreferencesGroup::new();
     group.set_title("Highlight colours");
     group.set_description(Some(
@@ -66,9 +58,10 @@ pub fn show(parent: &adw::ApplicationWindow, config: Rc<RefCell<Config>>) {
         row.connect_changed(move |_| save());
     }
 
-    let reset = gtk4::Button::with_label("Reset to defaults");
-    reset.set_halign(gtk4::Align::Center);
-    reset.set_margin_top(12);
+    let reset = gtk4::Button::with_label("Reset");
+    reset.add_css_class("flat");
+    reset.set_valign(gtk4::Align::Center);
+    reset.set_tooltip_text(Some("Put back the colours' own names"));
     {
         let rows = rows.clone();
         reset.connect_clicked(move |_| {
@@ -77,11 +70,6 @@ pub fn show(parent: &adw::ApplicationWindow, config: Rc<RefCell<Config>>) {
             }
         });
     }
-
-    page.add(&group);
-    let reset_group = adw::PreferencesGroup::new();
-    reset_group.add(&reset);
-    page.add(&reset_group);
-    window.add(&page);
-    window.present();
+    group.set_header_suffix(Some(&reset));
+    group
 }

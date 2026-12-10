@@ -7,6 +7,7 @@ pub mod menu;
 pub mod notebooks_page;
 pub mod notes_page;
 pub mod ocr_languages;
+pub mod preferences;
 pub mod resurface;
 pub mod review;
 pub mod search_page;

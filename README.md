@@ -88,10 +88,15 @@ What it does today, in brief:
 - **Remembering.** Opt-in spaced review of what you tag `#remember` (FSRS-4.5, in files of its own).
 - **More than one computer.** *Backup and sync…* keeps your data in a Syncthing, Nextcloud or Dropbox folder (one
   click; Pereplyot reopens itself) and merges the conflict copies they leave on its own, keeping every mark.
-- *Look up…* on a selection opens a web search you configured (`lookup_templates` in `~/.config/pereplyot/config.json`);
+- *Look up…* on a selection opens a web search from the sites listed in Preferences → Citations;
   the Welcome window offers a sample document.
+- **Preferences** (menu → *Preferences…*, Ctrl+,) hold every app-wide setting on four pages: Appearance (style,
+  what each highlight colour means, textures), Reading (resurfacing, review, OCR languages), Citations (citation
+  style, look-up sites, never looking details up online) and Files (the Markdown notes folder, backup and sync).
+  A document's own details — title, authors, identifiers, summary — are in its *Document details*.
 
-Network use is only ever a button you press and it names the service; *Never go online* removes it.
+Network use is only ever a button you press and it names the service; *Never look details up online* in
+Preferences removes it.
 
 ## Building
 

@@ -8,36 +8,33 @@ use libadwaita::prelude::*;
 
 use fond_read_gtk::reflow::ocr;
 
-pub fn show(parent: &impl IsA<gtk4::Window>) {
-    let window = adw::Window::builder()
-        .title("OCR languages")
-        .transient_for(parent)
-        .modal(true)
-        .default_width(460)
-        .build();
-    let toolbar = adw::ToolbarView::new();
-    toolbar.add_top_bar(&adw::HeaderBar::new());
-    let page = gtk4::Box::new(gtk4::Orientation::Vertical, 12);
-    page.set_margin_top(12);
-    page.set_margin_bottom(16);
-    page.set_margin_start(12);
-    page.set_margin_end(12);
-    toolbar.set_content(Some(&page));
-    window.set_content(Some(&toolbar));
-    fill(&window, &page);
-    window.present();
+fn language_row(code: &str, on: bool) -> adw::SwitchRow {
+    let row = adw::SwitchRow::new();
+    row.set_title(code);
+    row.set_subtitle("Added by you");
+    row.set_active(on);
+    let code = code.to_string();
+    row.connect_active_notify(move |r| {
+        let mut now = ocr::chosen_languages();
+        now.retain(|c| *c != code);
+        if r.is_active() {
+            now.push(code.clone());
+        }
+        ocr::choose_languages(&now);
+    });
+    row
 }
 
-fn fill(window: &adw::Window, page: &gtk4::Box) {
-    while let Some(c) = page.first_child() {
-        page.remove(&c);
-    }
+/// The languages as switches, with "Add…" (a language file) in the group's header; `window` is
+/// what the file chooser and any error belong to.
+pub fn group(window: &impl IsA<gtk4::Window>) -> adw::PreferencesGroup {
     let group = adw::PreferencesGroup::new();
-    group.set_title("Read scanned pages in");
+    group.set_title("Reading scanned pages");
     group.set_description(Some(
         "English is built in. To read another language, download its Tesseract language file \
          yourself (for example fra.traineddata from the tessdata_fast project on GitHub) and add \
-         it here. Nothing is downloaded for you.",
+         it here. Nothing is downloaded for you. Pages already recognised stay as they were; open \
+         a scan and choose Recognise text to read it again.",
     ));
     let english = adw::SwitchRow::new();
     english.set_title("English");
@@ -46,33 +43,24 @@ fn fill(window: &adw::Window, page: &gtk4::Box) {
     english.set_sensitive(false);
     group.add(&english);
     let chosen = ocr::chosen_languages();
-    for code in ocr::added_languages() {
-        let row = adw::SwitchRow::new();
-        row.set_title(&code);
-        row.set_subtitle("Added by you");
-        row.set_active(chosen.contains(&code));
-        let code = code.clone();
-        row.connect_active_notify(move |r| {
-            let mut now = ocr::chosen_languages();
-            now.retain(|c| *c != code);
-            if r.is_active() {
-                now.push(code.clone());
-            }
-            ocr::choose_languages(&now);
-        });
-        group.add(&row);
+    let added = ocr::added_languages();
+    for code in &added {
+        group.add(&language_row(code, chosen.contains(code)));
     }
-    page.append(&group);
+    let shown = std::rc::Rc::new(std::cell::RefCell::new(added));
 
-    let add = gtk4::Button::with_label("Add a language file…");
-    add.set_halign(gtk4::Align::Start);
-    let status = gtk4::Label::new(None);
-    status.add_css_class("dim-label");
-    status.set_wrap(true);
-    status.set_xalign(0.0);
+    let add = gtk4::Button::new();
+    let content = adw::ButtonContent::new();
+    content.set_icon_name("list-add-symbolic");
+    content.set_label("Add…");
+    add.set_child(Some(&content));
+    add.set_tooltip_text(Some("Add a Tesseract language file"));
+    add.update_property(&[gtk4::accessible::Property::Label("Add a language file")]);
+    add.add_css_class("flat");
+    add.set_valign(gtk4::Align::Center);
     {
-        let window = window.clone();
-        let page = page.clone();
+        let window = window.as_ref().clone();
+        let group = group.clone();
         add.connect_clicked(move |_| {
             let filter = gtk4::FileFilter::new();
             filter.add_pattern("*.traineddata");
@@ -83,43 +71,40 @@ fn fill(window: &adw::Window, page: &gtk4::Box) {
                 .title("Add a Tesseract language file")
                 .filters(&filters)
                 .build();
-            let window = window.clone();
-            let page = page.clone();
-            let w = window.clone();
-            dialog.open(Some(&w), gio::Cancellable::NONE, move |result| {
-                let Some(path) = result.ok().and_then(|f| f.path()) else {
-                    return;
-                };
-                match ocr::add_language_file(&path) {
-                    Ok(code) => {
-                        let mut now = ocr::chosen_languages();
-                        if !now.contains(&code) {
-                            now.push(code);
+            let (window, group, shown) = (window.clone(), group.clone(), shown.clone());
+            dialog.open(
+                Some(&window.clone()),
+                gio::Cancellable::NONE,
+                move |result| {
+                    let Some(path) = result.ok().and_then(|f| f.path()) else {
+                        return;
+                    };
+                    match ocr::add_language_file(&path) {
+                        Ok(code) => {
+                            let mut now = ocr::chosen_languages();
+                            if !now.contains(&code) {
+                                now.push(code.clone());
+                            }
+                            ocr::choose_languages(&now);
+                            if !shown.borrow().contains(&code) {
+                                group.add(&language_row(&code, true));
+                                shown.borrow_mut().push(code);
+                            }
                         }
-                        ocr::choose_languages(&now);
-                        fill(&window, &page);
+                        Err(e) => {
+                            let dialog = adw::MessageDialog::new(
+                                Some(&window),
+                                Some("Couldn't add it"),
+                                Some(&e),
+                            );
+                            dialog.add_response("ok", "OK");
+                            dialog.present();
+                        }
                     }
-                    Err(e) => {
-                        let dialog = adw::MessageDialog::new(
-                            Some(&window),
-                            Some("Couldn't add it"),
-                            Some(&e),
-                        );
-                        dialog.add_response("ok", "OK");
-                        dialog.present();
-                    }
-                }
-            });
+                },
+            );
         });
     }
-    page.append(&add);
-    page.append(&status);
-    let note = gtk4::Label::new(Some(
-        "Pages already recognised stay as they were; open a scan and choose Recognise text to read it again in the languages chosen.",
-    ));
-    note.add_css_class("dim-label");
-    note.add_css_class("caption");
-    note.set_wrap(true);
-    note.set_xalign(0.0);
-    page.append(&note);
+    group.set_header_suffix(Some(&add));
+    group
 }

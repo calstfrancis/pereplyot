@@ -337,9 +337,9 @@ impl ReaderHost for LocalReaderHost {
     }
 
     fn details_action(&self) -> Option<fond_read_gtk::WindowAction> {
-        let hash = self.hash.clone();
+        let (hash, widgets) = (self.hash.clone(), self.widgets.clone());
         Some(Rc::new(move |parent| {
-            crate::ui::details::show(parent, &hash)
+            crate::ui::details::show(parent, &hash, &widgets)
         }))
     }
 }

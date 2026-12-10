@@ -175,12 +175,20 @@ Each phase: update `tests/smoke/run.sh` coordinates in the same commit, add to C
 - "Add to Kartoteka…" hidden once a probe finds Kartoteka neither on the session bus (running or
   activatable) nor on the PATH (`kartoteka.rs::probe`, re-run each time the menu opens).
 
-### Phase 2 — Preferences window
-- New `ui/preferences.rs` with the four pages above; `config.rs` unchanged on disk.
-- Move citation style and never-online out of `details.rs`; move the highlight-labels editor in;
-  add the look-up-sites editor.
-- ≡ loses Theme, Textures, Resurface, Highlight labels, OCR languages, Markdown folder; gains
-  "Preferences…". Old `win.*` actions stay registered so Ctrl+K entries keep working.
+### Phase 2 — Preferences window — code done 2026-12-10, uncommitted
+- `ui/preferences.rs`: `adw::PreferencesWindow` with Appearance / Reading / Citations / Files pages,
+  opened by `win.preferences` (≡, Ctrl+,, Ctrl+K) and, on a given page, by the old
+  `win.highlight-labels` / `win.ocr-languages` / `win.markdown-notes` actions. `config.rs` unchanged
+  on disk; every change goes through `widgets.config` so a later save can't restore an old value.
+- `highlight_labels.rs`, `ocr_languages.rs`, `markdown_notes.rs` now build groups, not windows.
+  "Write all now" runs `write_all_markdown` on a worker thread.
+- Review is a row that opens the Review window, not a switch: turning review off there also forgets
+  every schedule (`review_store::forget_all`), which a Preferences switch must not do silently.
+- Citations: style (searchable), *Never look details up online* (same meaning as before: it hides
+  Details' Look up, nothing else), look-up sites (add / remove / restore; `valid_site` has a test).
+- Details: style row with Change… (opens Preferences over Details); preview and the online group
+  follow the config when Details becomes active again.
+- ≡ menu is actions only, with dim shortcut labels. Smoke case `preferences` added.
 
 ### Phase 3 — Cite button and the citation hand-off
 - `pereplyot-core`: `Record::to_bibtex()` / `to_ris()` with escaping tests (braces, accents,
