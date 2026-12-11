@@ -59,6 +59,16 @@
 
   <!-- Release entries are added at actual release time, never for dev builds. -->
   <releases>
+    <release version="0.31.0" date="2026-12-11">
+      <description>
+        <p>0.31.0 "Ordered Leaves" — a Cite button in the status bar copies a footnote, a reference, BibTeX
+        or the @key, saves a .bib or .ris for Zotero, JabRef or EndNote, and adds the document to Kartoteka.
+        Every setting is in one Preferences window, each window has one menu, and a View menu holds page
+        layout, zoom, page colours, panels and fullscreen. EPUBs mark with the same palette as PDFs. A
+        Keyboard shortcuts window (Ctrl+?), F6 between panels, and a name on every button for screen readers.
+        Backup and sync is one window, set up in one click.</p>
+      </description>
+    </release>
     <release version="0.30.1" date="2026-12-05">
       <description>
         <p>0.30.1 "Plain Stitch" — the Print window is now the Fond suite's shared one. Save as PDF and direct

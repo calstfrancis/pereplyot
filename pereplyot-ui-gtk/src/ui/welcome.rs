@@ -10,7 +10,7 @@ use crate::ui::Widgets;
 use std::rc::Rc;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-pub(crate) const RELEASE_NAME: &str = "Plain Stitch";
+pub(crate) const RELEASE_NAME: &str = "Ordered Leaves";
 
 /// Show the window if this version has not been seen: the welcome the first time ever, What's
 /// New after an update. Called when the launcher is actually shown.
@@ -131,6 +131,10 @@ pub(crate) const NEW: &[(&str, &str)] = &[
     (
         "EPUBs mark like PDFs",
         "The same A 1 2 3 4 palette and mark style: choose a colour and each selection is marked at once.",
+    ),
+    (
+        "Backup and sync in one click",
+        "Menu → Backup and sync… finds your Nextcloud, Dropbox or Syncthing folder: backing up to it is one click, and a second computer is set up in the same window.",
     ),
     (
         "Keys for everything",

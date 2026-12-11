@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.31.0] "Ordered Leaves" — 2026-12-11 — One menu, a Cite button, Preferences, and the same chrome for PDF and EPUB
 
 ### Changed
 
