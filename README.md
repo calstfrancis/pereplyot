@@ -14,6 +14,19 @@ Annotations and reading progress are stored locally, keyed by the file's content
 Kartoteka and Sputnik write, so it's portable between all three as long as the file's hash
 matches.
 
+### Finding your way
+
+- **The header** has, from the left, Contents, Undo and Redo (and Search, in an EPUB); the
+  document's title (click a PDF's for its details); **View** (page layout, zoom, page colours, panels, split view, fullscreen);
+  the highlight palette — **A** to select, **1 2 3 4** to mark — with the mark style beside it; and
+  **≡**, the one menu: this document's actions at the top, the app's below.
+- **The status bar** has the page and search (in a PDF), **Cite**, and the panels by name — *Reading* (or
+  *Pages* in an EPUB), *Notes*, *Notebook*, bold when on — then the zoom or the text's look.
+- **Preferences** (≡ → *Preferences…*, Ctrl+,) hold every app-wide setting; a document's own
+  details are in *Document details*.
+- **Keys:** Ctrl+K finds any command, heading, note or page; Ctrl+? lists every shortcut; F6 moves
+  between the page and its panels.
+
 ### Keeping notes safe
 
 - Every save is atomic (temporary file, fsync, rename) and keeps the previous file as `.bak`; a
@@ -35,7 +48,7 @@ matches.
 
 ## Status
 
-**v0.29.0 "Clear Gutter"** is the latest release (`CHANGELOG.md` has every release's notes;
+**v0.30.1 "Plain Stitch"** is the latest release (`CHANGELOG.md` has every release's notes;
 `ACADEMIC-READER-PLAN.md` and `READING-TO-WRITING-PLAN.md` are the two plans it follows).
 
 What it does today, in brief:

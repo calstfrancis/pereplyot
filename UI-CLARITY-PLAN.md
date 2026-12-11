@@ -313,6 +313,16 @@ are full opacity; the start window's 0.6-opacity subtitles measured 3.7:1 in lig
   is the Cite button").
 - Minor version bump (new capability: Preferences, Cite, BibTeX/RIS).
 
+**Docs done 2026-12-10 (uncommitted).** README: a "Finding your way" section (header, status bar,
+Preferences, keys) and the latest-release line corrected to 0.30.1. Welcome: `NEW` rewritten as
+where things went (Cite, Preferences, one menu and View, EPUB marking, keys) and a "Press Cite" line
+in *Try this*; `RELEASE_NAME` stays "Plain Stitch" until the release names it. `capture-screenshots.sh`
+had been clicking the old header since 0.17 (its shot showed neither the notes list nor any quote):
+it now opens Notes from the status bar and adds two highlights to the Notebook, and was rerun with
+`WEBSITE_DIR` unset, so the website repo is untouched until the release copies them. **Left for
+"release pereplyot":** the minor version bump (0.31.0), release name, metainfo entry, `RELEASE.md`,
+and the website copy of the screenshots.
+
 Phases 1–3 deliver the biggest visible improvement and can ship on their own; 4–6 are the
 restructuring; 7 can run alongside any of them.
 

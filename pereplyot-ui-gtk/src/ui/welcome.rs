@@ -117,16 +117,24 @@ pub fn show(parent: &impl IsA<gtk4::Window>, first_run: bool) {
 /// Updated at release time, with `RELEASE_NAME`.
 pub(crate) const NEW: &[(&str, &str)] = &[
     (
-        "Text stays text",
-        "Save as PDF and printing keep a page's text as text where nothing needs repainting: a smaller file, sharp at any zoom.",
+        "Cite is in the status bar",
+        "Press Cite (or Ctrl+Shift+C) to copy a footnote, a reference, BibTeX or the @key, save a .bib or .ris for Zotero, JabRef or EndNote, or add the document to Kartoteka.",
     ),
     (
-        "One print window for Fond",
-        "The Print window is now shared with Zerkalo and Sputnik, so printing works the same in all three.",
+        "Settings are in Preferences",
+        "Theme, what each colour means, citation style, look-up sites, OCR, review and backup are all in menu → Preferences (Ctrl+,). The menu holds only actions.",
     ),
     (
-        "Your margins, exactly",
-        "The margin you set is the only margin; the printer's own are no longer added on top.",
+        "One menu, and a View menu",
+        "≡ is the only menu: this document's actions at the top, the app's below. Page layout, zoom, page colours, panels, split view and fullscreen are under View.",
+    ),
+    (
+        "EPUBs mark like PDFs",
+        "The same A 1 2 3 4 palette and mark style: choose a colour and each selection is marked at once.",
+    ),
+    (
+        "Keys for everything",
+        "Ctrl+? lists every shortcut; F6 moves between the page and its panels; every button has a name for screen readers.",
     ),
 ];
 
@@ -138,6 +146,10 @@ const TRY: &[(&str, &str)] = &[
     (
         "Press N",
         "Open the Notebook and drag a highlight from the Notes list into it.",
+    ),
+    (
+        "Press Cite",
+        "In the status bar: copy a reference, or send the document to Zotero or Kartoteka.",
     ),
     (
         "Press Ctrl+K",

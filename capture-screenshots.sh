@@ -83,13 +83,12 @@ for scheme in ${SCHEMES:-default prefer-dark}; do
     done
     xdotool key n
     sleep 1.5
-    xdotool mousemove 738 28 click 1
+    # Notes (status bar), then two highlights into the Notebook with their + buttons.
+    xdotool mousemove 638 791 click 1
     sleep 1.5
-    xdotool mousemove 546 160 click 1
+    xdotool mousemove 545 197 click 1
     sleep 1
-    xdotool mousemove 546 347 click 1
-    sleep 1.5
-    xdotool mousemove 738 28 click 1
+    xdotool mousemove 545 384 click 1
     sleep 1.5
     xdotool mousemove 800 600
     sleep 28
