@@ -47,7 +47,9 @@ start_app() {
     mkdir -p "$WORK/h"/{home,data,config,cache} "$WORK/h/data/fonts"
     cp "$ROOT"/packaging/fonts/*.otf "$WORK/h/data/fonts/" 2>/dev/null
     mkdir -p "$WORK/h/config/gtk-4.0"
-    printf '[Settings]\ngtk-decoration-layout=:close\n' >"$WORK/h/config/gtk-4.0/settings.ini"
+    # One UI font on every machine: the clicks below are measured in it, and a wider default
+    # (DejaVu on the CI runner) widens the window past 1000 px and moves them.
+    printf '[Settings]\ngtk-decoration-layout=:close\ngtk-font-name=Noto Sans 10\n' >"$WORK/h/config/gtk-4.0/settings.ini"
     local a11y=none
     [ -n "${A11Y_ON:-}" ] && a11y=atspi
     # setsid gives the app its own process group so stop_app can take down dbus-run-session
@@ -923,7 +925,7 @@ run_multi_case() {
     rm -rf "$WORK/h"; mkdir -p "$WORK/h"/{home,data,config,cache} "$WORK/h/data/fonts"
     cp "$ROOT"/packaging/fonts/*.otf "$WORK/h/data/fonts/" 2>/dev/null
     mkdir -p "$WORK/h/config/gtk-4.0"
-    printf '[Settings]\ngtk-decoration-layout=:close\n' >"$WORK/h/config/gtk-4.0/settings.ini"
+    printf '[Settings]\ngtk-decoration-layout=:close\ngtk-font-name=Noto Sans 10\n' >"$WORK/h/config/gtk-4.0/settings.ini"
     env -u WAYLAND_DISPLAY PEREPLYOT_NO_WELCOME=1 PEREPLYOT_NO_TABBAR=1 GDK_BACKEND=x11 GTK_A11Y=none GSETTINGS_BACKEND=memory \
         HOME="$WORK/h/home" XDG_DATA_HOME="$WORK/h/data" XDG_CONFIG_HOME="$WORK/h/config" XDG_CACHE_HOME="$WORK/h/cache" \
         setsid dbus-run-session --config-file="$WORK/session.conf" -- "$BIN" "$FX/plain.pdf" "$FX/mixed.pdf" "$FX/scholar.epub" \

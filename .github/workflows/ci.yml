@@ -27,6 +27,10 @@ jobs:
         # Kartoteka/Sputnik there's no separate cross-platform core crate, so there's no
         # Windows leg worth running here.
         run: |
+          # Third-party repos the runner image ships (Google, Microsoft) can fail apt-get update
+          # on their own (Microsoft's answered 403 on 2026-12-11); nothing here needs them.
+          sudo grep -rlE 'dl\.google\.com|packages\.microsoft\.com' /etc/apt/sources.list /etc/apt/sources.list.d/ 2>/dev/null \
+            | xargs -r sudo rm -f
           sudo apt-get update
           sudo apt-get install -y libgtk-4-dev libadwaita-1-dev libwebkitgtk-6.0-dev
       - name: Format check
@@ -45,9 +49,13 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Install GTK4/libadwaita/WebKitGTK and the display tooling
         run: |
+          # Third-party repos the runner image ships (Google, Microsoft) can fail apt-get update
+          # on their own (Microsoft's answered 403 on 2026-12-11); nothing here needs them.
+          sudo grep -rlE 'dl\.google\.com|packages\.microsoft\.com' /etc/apt/sources.list /etc/apt/sources.list.d/ 2>/dev/null \
+            | xargs -r sudo rm -f
           sudo apt-get update
           sudo apt-get install -y libgtk-4-dev libadwaita-1-dev libwebkitgtk-6.0-dev \
-            xvfb xdotool imagemagick dbus fonts-dejavu-core
+            xvfb xdotool imagemagick dbus fonts-dejavu-core fonts-noto-core
       - name: Fetch PDFium (same pinned build the flatpak bundles)
         run: |
           mkdir -p "$RUNNER_TEMP/pdfium"
