@@ -10,7 +10,7 @@ use crate::ui::Widgets;
 use std::rc::Rc;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-pub(crate) const RELEASE_NAME: &str = "Ordered Leaves";
+pub(crate) const RELEASE_NAME: &str = "Mended Joint";
 
 /// Show the window if this version has not been seen: the welcome the first time ever, What's
 /// New after an update. Called when the launcher is actually shown.
@@ -117,28 +117,20 @@ pub fn show(parent: &impl IsA<gtk4::Window>, first_run: bool) {
 /// Updated at release time, with `RELEASE_NAME`.
 pub(crate) const NEW: &[(&str, &str)] = &[
     (
-        "Cite is in the status bar",
-        "Press Cite (or Ctrl+Shift+C) to copy a footnote, a reference, BibTeX or the @key, save a .bib or .ris for Zotero, JabRef or EndNote, or add the document to Kartoteka.",
+        "Scans no longer slow things down",
+        "Reading a scanned book's text in the background now uses one core at low priority, so the rest of the computer, and Pereplyot, stay quick.",
     ),
     (
-        "Settings are in Preferences",
-        "Theme, what each colour means, citation style, look-up sites, OCR, review and backup are all in menu → Preferences (Ctrl+,). The menu holds only actions.",
+        "Quicker to open",
+        "Books opened from Kartoteka or Sputnik read the file once, and the Notes tab searches without pausing the window.",
     ),
     (
-        "One menu, and a View menu",
-        "≡ is the only menu: this document's actions at the top, the app's below. Page layout, zoom, page colours, panels, split view and fullscreen are under View.",
+        "Notes kept safe",
+        "A notes file restored from its backup copy is kept, one that can't be read for a moment is left alone, and joining a sync folder keeps the other computer's newer files.",
     ),
     (
-        "EPUBs mark like PDFs",
-        "The same A 1 2 3 4 palette and mark style: choose a colour and each selection is marked at once.",
-    ),
-    (
-        "Backup and sync in one click",
-        "Menu → Backup and sync… finds your Nextcloud, Dropbox or Syncthing folder: backing up to it is one click, and a second computer is set up in the same window.",
-    ),
-    (
-        "Keys for everything",
-        "Ctrl+? lists every shortcut; F6 moves between the page and its panels; every button has a name for screen readers.",
+        "Fixes",
+        "Whole-book EPUB search no longer crashes on some letters, and “Start fresh” on a changed file opens the reader.",
     ),
 ];
 

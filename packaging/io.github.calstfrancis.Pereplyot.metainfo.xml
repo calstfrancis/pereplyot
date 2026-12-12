@@ -59,6 +59,14 @@
 
   <!-- Release entries are added at actual release time, never for dev builds. -->
   <releases>
+    <release version="0.31.1" date="2026-12-12">
+      <description>
+        <p>0.31.1 "Mended Joint" — opening a scanned book no longer slows the computer down, and opening from Kartoteka
+        is quicker. Notes recovered from a backup copy are kept, a briefly unreadable notes file is left alone,
+        whole-book EPUB search no longer crashes on some letters, and "Start fresh" opens the reader.
+        Joining a sync folder keeps the other computer's newer files, and restore brings back everything backed up.</p>
+      </description>
+    </release>
     <release version="0.31.0" date="2026-12-11">
       <description>
         <p>0.31.0 "Ordered Leaves" — a Cite button in the status bar copies a footnote, a reference, BibTeX

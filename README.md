@@ -48,7 +48,7 @@ matches.
 
 ## Status
 
-**v0.31.0 "Ordered Leaves"** is the latest release (`CHANGELOG.md` has every release's notes;
+**v0.31.1 "Mended Joint"** is the latest release (`CHANGELOG.md` has every release's notes;
 `ACADEMIC-READER-PLAN.md` and `READING-TO-WRITING-PLAN.md` are the two plans it follows).
 
 What it does today, in brief:

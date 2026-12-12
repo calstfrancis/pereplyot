@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.31.1] "Mended Joint" — 2026-12-12 — Faster with scans, and notes that stay safe
+
+### Fixed
+
+- **Opening a scan no longer slows everything down.** Reading the text of a scanned book in the background used every core with a system-installed Tesseract; it now uses one, at low priority, and the page in view is still read first. With a scan open, a second book opens in about 250 ms instead of 420.
+- **Opening from Kartoteka or Sputnik reads the file once,** not twice, before the window responds. The document's title is read off the window, and the Notes tab searches without pausing the window on every key.
+- **"Start fresh" on "This file has changed"** opens the reader instead of asking again, and both notes questions keep a search, an annotation or a page the opening asked for.
+- **A notes file recovered from its backup copy is written back,** so it survives the next open. Before, the next open found nothing and the good backup was soon replaced.
+- **A notes file that can't be read for a moment** (a sync client holding it, a network drive) is left where it is, not set aside as damaged.
+- **Searching a whole EPUB no longer crashes** on text such as Turkish İ or German ẞ.
+- **Joining a sync folder keeps the other computer's newer files.** Copies made while joining looked brand new and won every merge.
+- **Review cards stay** when a document's notes can't be read just then.
+- **Restore brings back** references, layers, matrices and review cards, and two backups made in the same second (when the clocks go back) both stay.
+- **Your own copies of exported Markdown notes are left alone;** only a file written under the document's earlier title is removed.
+- **A notebook whose preamble end line was deleted** keeps its writing.
+- Colours or names with accents in a hand-edited notes file no longer crash the reader; linked files are backed up; layers whose names differ only in punctuation no longer overwrite each other; a document whose text couldn't be read is tried again for search.
+- Decrypted copies of password-protected PDFs are cleared when Pereplyot starts; EPUB covers and the search index check a book's unpacked size as the reader does.
+- A link that can't be opened now says so in the window, not only in a terminal; `--vault=`, `--annotations-file=` and `--progress-file=` resolve against the folder the command was run in.
+
 ## [0.31.0] "Ordered Leaves" — 2026-12-11 — One menu, a Cite button, Preferences, and the same chrome for PDF and EPUB
 
 ### Changed
