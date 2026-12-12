@@ -48,7 +48,7 @@ matches.
 
 ## Status
 
-**v0.30.1 "Plain Stitch"** is the latest release (`CHANGELOG.md` has every release's notes;
+**v0.31.0 "Ordered Leaves"** is the latest release (`CHANGELOG.md` has every release's notes;
 `ACADEMIC-READER-PLAN.md` and `READING-TO-WRITING-PLAN.md` are the two plans it follows).
 
 What it does today, in brief:
@@ -161,9 +161,9 @@ A fourth shape opens no window at all:
 pereplyot --extract-text <file>      # print a PDF's or EPUB's text to stdout, then exit
 pereplyot --extract-text - < file    # the same, reading the document from stdin
 pereplyot --search-json WORDS         # documents and annotations that match, one line of JSON (for Porog)
+```
 
 `pereplyot --whats-new-json` (flatpak command `pereplyot-whats-new`) prints the newest release's name and changes as one line of JSON, for the What's New icon on this app's row in Porog.
-```
 
 Sputnik's syllabus import uses it. The flatpak also installs it as its own command,
 `pereplyot-extract-text <file>`, which is what callers should run (`flatpak run

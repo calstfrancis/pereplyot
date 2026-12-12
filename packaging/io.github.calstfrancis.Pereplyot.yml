@@ -39,8 +39,8 @@ build-options:
 
 modules:
   # Tesseract (Apache-2.0) and Leptonica (BSD-2-Clause) for "Recognise text" on scanned
-  # documents, with English data (tessdata_fast, Apache-2.0); other languages are downloaded on
-  # demand into ~/.local/share/pereplyot/tessdata. Pereplyot hands Tesseract its pages as PPM on
+  # documents, with English data (tessdata_fast, Apache-2.0); other languages are language files
+  # the user adds to ~/.local/share/pereplyot/tessdata themselves. Pereplyot hands Tesseract its pages as PPM on
   # stdin, so Leptonica is built without the image-format libraries.
   - name: leptonica
     buildsystem: cmake-ninja

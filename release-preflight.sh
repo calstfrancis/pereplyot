@@ -217,6 +217,18 @@ if [ -f Cargo.toml ] || [ -f pereplyot-ui-gtk/Cargo.toml ]; then
         note "regenerate: /tmp/fcg-venv/bin/python ~/Projects/kartoteka/flatpak-cargo-generator.py Cargo.lock -o packaging/cargo-sources.json"
       fi
     fi
+    # Git dependencies (fond-core, kartoteka) aren't registry crates, so the check above never
+    # sees a rev bump; each locked commit has to be in cargo-sources.json too.
+    stale_git=0
+    for commit in $(sed -n 's/^source = "git+[^#]*#\([0-9a-f]*\)"$/\1/p' Cargo.lock | sort -u); do
+      if ! grep -q "\"commit\": \"$commit\"" packaging/cargo-sources.json; then
+        err "git dependency at $commit is in Cargo.lock but not in packaging/cargo-sources.json — the offline flatpak build will fail"
+        stale_git=1
+      fi
+    done
+    if [ "$stale_git" = 0 ]; then
+      note "packaging/cargo-sources.json has every git dependency's locked commit"
+    fi
   fi
 fi
 

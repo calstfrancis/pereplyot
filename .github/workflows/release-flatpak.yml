@@ -18,6 +18,10 @@ on:
         description: "Version to publish (must match pereplyot-ui-gtk/Cargo.toml, e.g. 0.1.0)"
         required: true
 
+permissions:
+  contents: read
+  checks: read
+
 jobs:
   publish-flatpak:
     runs-on: ubuntu-24.04
@@ -25,8 +29,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # A manual run publishes to the same public repo, so it has to pass the same gate.
       - name: Require CI to have passed for this commit
-        if: github.event_name != 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -116,11 +120,16 @@ jobs:
           echo "Retrying once more with --no-static-deltas…"
           flatpak install --user -y --no-static-deltas flathub "${REFS[@]}"
 
+      # Secrets go in through the environment, never pasted into the script text.
       - name: Import GPG signing key
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.FLATPAK_GPG_PRIVATE_KEY }}
         run: |
-          echo "${{ secrets.FLATPAK_GPG_PRIVATE_KEY }}" | gpg --batch --import
+          printf '%s\n' "$GPG_PRIVATE_KEY" | gpg --batch --import
 
       - name: Preset GPG passphrase into the agent
+        env:
+          GPG_PASSPHRASE: ${{ secrets.FLATPAK_GPG_PASSPHRASE }}
         run: |
           set -euo pipefail
           mkdir -p ~/.gnupg
@@ -141,7 +150,7 @@ jobs:
             echo "ERROR: gpg-preset-passphrase not found anywhere expected." >&2
             exit 1
           fi
-          echo "${{ secrets.FLATPAK_GPG_PASSPHRASE }}" | "$PRESET_BIN" --preset "$KEYGRIP"
+          printf '%s\n' "$GPG_PASSPHRASE" | "$PRESET_BIN" --preset "$KEYGRIP"
 
       # The manifest's git source is `branch: main`, so flatpak-builder would clone whatever
       # main is *now* — not the commit the tag points at and CI just verified. A later push to

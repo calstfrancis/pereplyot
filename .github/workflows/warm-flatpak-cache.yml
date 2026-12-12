@@ -23,6 +23,9 @@ concurrency:
   group: warm-flatpak-cache
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
   warm:
     runs-on: ubuntu-24.04
