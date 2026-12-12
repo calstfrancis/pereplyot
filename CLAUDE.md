@@ -29,9 +29,10 @@ Kartoteka's own `docs/READER-EXTRACTION.md` for the `ReaderHost` boundary this a
   Kartoteka tag, since `fond-read-gtk` itself is a local workspace member — regenerate
   `packaging/cargo-sources.json` per the root `CLAUDE.md`'s vendored-dependency rule (same
   recipe as Zerkalo/Kartoteka/Sputnik).
-- CI-published flatpak flow (`publish-flatpak.sh` just pushes; `release-flatpak.yml` builds
-  and publishes) — needs `RELEASE-CI-SETUP.md`'s one-time secrets before it can actually
-  publish anything.
+- CI-published flatpak flow: pushing the release commit (the version bump) to main is the
+  release. `release-flatpak.yml` tags that commit `vX.Y.Z` itself when the tag doesn't exist
+  yet, waits for CI, then builds and publishes. Pushing the tag by hand (`publish-flatpak.sh`)
+  still works. So only bump the version on main when Cal has said to release.
 
 ## Code style
 

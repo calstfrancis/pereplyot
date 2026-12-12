@@ -1,7 +1,8 @@
 name: Release flatpak
 
-# Triggers on the same tag pattern the release process uses, plus a manual dispatch for
-# testing this workflow itself without cutting a real version tag. Mirrors Kartoteka's
+# Triggers when a version bump lands on main (the tag job below then tags that commit), on
+# the same tag pattern pushed by hand, and on a manual dispatch for testing this workflow
+# itself without cutting a real version tag. Mirrors Kartoteka's
 # release-flatpak.yml (kartoteka/.github/workflows/release-flatpak.yml) — same shape,
 # adapted for Pereplyot's manifest/app-id and its single-job (Linux-only) CI check.
 # Requires three repo secrets that only Cal can set up (see RELEASE-CI-SETUP.md):
@@ -10,6 +11,11 @@ name: Release flatpak
 #   FLATPAK_REPO_TOKEN      — a token with push access to calstfrancis/flatpak
 on:
   push:
+    branches:
+      - main
+    paths:
+      - pereplyot-ui-gtk/Cargo.toml
+      - .github/workflows/release-flatpak.yml
     tags:
       - "v[0-9]+.[0-9]+.[0-9]+"
   workflow_dispatch:
@@ -23,9 +29,53 @@ permissions:
   checks: read
 
 jobs:
-  publish-flatpak:
+  # A release commit on main bumps pereplyot-ui-gtk/Cargo.toml. If its version has no tag
+  # yet, tag that commit here, so a release needs nothing pushed by hand. A tag pushed with
+  # the workflow token does not start another run, so publish-flatpak runs in this one.
+  tag-version-bump:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    outputs:
+      publish: ${{ steps.tag.outputs.publish }}
+      version: ${{ steps.tag.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: tag
+        run: |
+          set -euo pipefail
+          VERSION=$(grep '^version' pereplyot-ui-gtk/Cargo.toml | head -1 | sed 's/version = "\(.*\)"/\1/')
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Version $VERSION is not a release version, nothing to tag."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          TAG="v$VERSION"
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+            echo "$TAG already exists, nothing to tag."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a -m "$TAG" "$TAG" "$GITHUB_SHA"
+          git push origin "refs/tags/$TAG"
+          echo "Tagged $GITHUB_SHA as $TAG"
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+  publish-flatpak:
+    needs: tag-version-bump
+    if: >-
+      !cancelled() && !failure() &&
+      (github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' ||
+       needs.tag-version-bump.outputs.publish == 'true')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -38,17 +88,17 @@ jobs:
           SHA="${{ github.sha }}"
           # publish-flatpak.sh pushes main and the tag back to back, and ci.yml triggers off
           # the main push — so ci.yml is often still running (conclusion "") when this step
-          # first checks, not actually failed. Poll instead of checking once: up to 60
-          # attempts, 15s apart (15 minutes).
+          # first checks, not actually failed. Poll instead of checking once: up to 100
+          # attempts, 15s apart (25 minutes; CI has taken about 11).
           for JOB in "build & test" "headless smoke test"; do
             CONCLUSION=""
-            for attempt in $(seq 1 60); do
+            for attempt in $(seq 1 100); do
               CONCLUSION=$(gh api "repos/${{ github.repository }}/commits/$SHA/check-runs" \
                 --jq ".check_runs[] | select(.name == \"$JOB\") | .conclusion")
               if [[ -n "$CONCLUSION" ]]; then
                 break
               fi
-              echo "ci.yml '$JOB' for $SHA hasn't finished yet (attempt $attempt/60) — waiting..."
+              echo "ci.yml '$JOB' for $SHA hasn't finished yet (attempt $attempt/100) — waiting..."
               sleep 15
             done
             if [[ "$CONCLUSION" != "success" ]]; then
@@ -62,7 +112,7 @@ jobs:
       - name: Verify version matches pereplyot-ui-gtk/Cargo.toml
         run: |
           set -euo pipefail
-          VERSION="${{ github.event.inputs.version || '' }}"
+          VERSION="${{ github.event.inputs.version || needs.tag-version-bump.outputs.version || '' }}"
           if [[ -z "$VERSION" ]]; then
             VERSION="${GITHUB_REF_NAME#v}"
           fi

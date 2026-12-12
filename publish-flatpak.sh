@@ -12,6 +12,9 @@
 #   1. Verify the version you pass matches pereplyot-ui-gtk/Cargo.toml (sanity check)
 #   2. Push main and the version tag to GitHub
 #
+# Not needed any more for a normal release: pushing the version bump to main makes
+# release-flatpak.yml tag the commit and publish by itself. This script still works.
+#
 # Pushing the tag triggers .github/workflows/release-flatpak.yml, which builds the
 # flatpak, exports it into the public repo, GPG-signs it, and pushes. Watch it at:
 #   https://github.com/calstfrancis/pereplyot/actions/workflows/release-flatpak.yml
