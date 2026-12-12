@@ -532,6 +532,14 @@ pub enum HostOverride {
     },
 }
 
+impl HostOverride {
+    pub fn hash(&self) -> &str {
+        match self {
+            HostOverride::Vault { hash, .. } | HostOverride::ExternalPaths { hash, .. } => hash,
+        }
+    }
+}
+
 /// Build the right `ReaderHost` for this open — the plain local one for an ordinary
 /// standalone open, or one of the two override variants when Pereplyot was launched on
 /// another app's behalf. The only place that decides which storage a document's

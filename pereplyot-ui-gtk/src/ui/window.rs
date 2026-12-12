@@ -575,13 +575,6 @@ fn install_actions(app: &adw::Application, widgets: &Rc<Widgets>) {
     }
     window.add_action(&sample_action);
 
-    let sync_action = gio::SimpleAction::new("sync-folder", None);
-    {
-        let widgets = widgets.clone();
-        sync_action.connect_activate(move |_, _| crate::ui::backups::show_backup(&widgets));
-    }
-    window.add_action(&sync_action);
-
     let review_action = gio::SimpleAction::new("review", None);
     {
         let widgets = widgets.clone();
@@ -777,6 +770,8 @@ pub struct LaunchOptions {
     pub search: Option<String>,
     /// Another version of this document the person has annotated: its hash and how many notes.
     pub similar: Option<(String, usize)>,
+    /// The title to show when the caller gave none, already read off the GTK thread.
+    pub sniffed_title: Option<String>,
 }
 
 /// [`open_path`], but for a document Pereplyot was launched to open on another app's
@@ -826,17 +821,24 @@ pub fn open_path_with_host(
         glib::spawn_future_local(async move {
             let hashed = {
                 let path = path.clone();
+                let has_title = options.title.as_ref().is_some_and(|t| !t.trim().is_empty());
                 gio::spawn_blocking(move || {
                     let hash = crate::paths::hash_file(&path)?;
                     let similar = find_similar(&path, kind, &hash);
-                    Ok::<_, std::io::Error>((hash, similar))
+                    let title = (!has_title).then(|| {
+                        sniff_title(kind, &path).unwrap_or_else(|| {
+                            file_stem(&path).unwrap_or_else(|| "Untitled".to_string())
+                        })
+                    });
+                    Ok::<_, std::io::Error>((hash, similar, title))
                 })
                 .await
             };
             match hashed {
-                Ok(Ok((hash, similar))) => {
+                Ok(Ok((hash, similar, title))) => {
                     let mut options = options;
                     options.similar = similar;
+                    options.sniffed_title = title;
                     open_with_hash(&widgets, path, kind, hash, options);
                 }
                 Ok(Err(e)) => toast(&widgets, &format!("Couldn't read file: {e}")),
@@ -845,7 +847,8 @@ pub fn open_path_with_host(
         });
         return None;
     }
-    let hash = match crate::paths::hash_file(&path) {
+    let known = options.host_override.as_ref().map(|o| o.hash().to_string());
+    let hash = match known.map_or_else(|| crate::paths::hash_file(&path), Ok) {
         Ok(h) => h,
         Err(e) => {
             toast(widgets, &format!("Couldn't read file: {e}"));
@@ -858,12 +861,7 @@ pub fn open_path_with_host(
 /// Another version of a document the person has annotated: its hash and how many notes, found by
 /// matching what the file says about itself (its DOI, ISBN, id, title, or the words of its first pages).
 fn find_similar(path: &std::path::Path, kind: DocKind, hash: &str) -> Option<(String, usize)> {
-    if reader_host::local_annotation_count(hash) > 0
-        || crate::paths::data_dir()
-            .join("declined")
-            .join(hash)
-            .exists()
-    {
+    if reader_host::local_annotation_count(hash) > 0 || declined(hash) {
         return None;
     }
     crate::bib_store::record_document(path, kind, hash, reader_host::citation_key_of(hash));
@@ -880,7 +878,49 @@ fn find_similar(path: &std::path::Path, kind: DocKind, hash: &str) -> Option<(St
         .max_by_key(|(_, n)| *n)
 }
 
-#[allow(clippy::too_many_arguments)]
+/// What a launch asked for beyond the file itself, kept so that answering one of the "notes"
+/// dialogs reopens the document as it was asked for (at its page, search or annotation).
+#[derive(Clone)]
+struct Reopen {
+    title: Option<String>,
+    annotations_only: bool,
+    start_page: Option<u32>,
+    start_annotation: Option<String>,
+    search: Option<String>,
+}
+
+impl Reopen {
+    /// The hash is already known, so the file isn't read again.
+    fn open(&self, widgets: &Rc<Widgets>, path: PathBuf, kind: DocKind, hash: String) {
+        let _ = open_with_hash(
+            widgets,
+            path,
+            kind,
+            hash,
+            LaunchOptions {
+                title: self.title.clone(),
+                annotations_only: self.annotations_only,
+                start_page: self.start_page,
+                start_annotation: self.start_annotation.clone(),
+                search: self.search.clone(),
+                ..LaunchOptions::default()
+            },
+        );
+    }
+}
+
+fn declined_marker(hash: &str) -> PathBuf {
+    crate::paths::data_dir().join("declined").join(hash)
+}
+
+fn declined(hash: &str) -> bool {
+    declined_marker(hash).exists()
+}
+
+fn mark_declined(hash: &str) {
+    let _ = fond_read_gtk::fsutil::write_atomic(&declined_marker(hash), b"");
+}
+
 fn offer_other_version(
     widgets: &Rc<Widgets>,
     path: PathBuf,
@@ -888,8 +928,7 @@ fn offer_other_version(
     hash: String,
     old: String,
     count: usize,
-    title: Option<String>,
-    annotations_only: bool,
+    reopen_with: Reopen,
 ) {
     let dialog = adw::MessageDialog::new(
         Some(&widgets.window),
@@ -907,26 +946,18 @@ fn offer_other_version(
     let widgets = widgets.clone();
     dialog.connect_response(None, move |_, id| {
         let reopen = {
-            let (widgets, path, title) = (widgets.clone(), path.clone(), title.clone());
-            move || {
-                open_path_with_host(
-                    &widgets,
-                    path.clone(),
-                    LaunchOptions {
-                        title: title.clone(),
-                        annotations_only,
-                        ..LaunchOptions::default()
-                    },
-                );
-            }
+            let (widgets, path, hash, reopen_with) = (
+                widgets.clone(),
+                path.clone(),
+                hash.clone(),
+                reopen_with.clone(),
+            );
+            move || reopen_with.open(&widgets, path.clone(), kind, hash.clone())
         };
         if id != "carry" {
             // Don't ask again for this file.
             crate::paths::record(&path, &hash);
-            let _ = fond_read_gtk::fsutil::write_atomic(
-                &crate::paths::data_dir().join("declined").join(&hash),
-                b"",
-            );
+            mark_declined(&hash);
             reopen();
             return;
         }
@@ -1045,16 +1076,28 @@ fn open_with_hash(
         start_annotation,
         search,
         similar,
+        sniffed_title,
     } = options;
 
     // The same path now has different contents than when it was last opened (re-saved, OCR'd,
     // annotated in another program): offer to bring its notes along instead of letting them
     // silently appear to have vanished.
     if override_.is_none() {
-        let previous = crate::paths::earlier_hashes(&path, &hash)
-            .into_iter()
-            .map(|h| (reader_host::local_annotation_count(&h), h))
-            .find(|(n, _)| *n > 0);
+        let reopen = Reopen {
+            title: title_override.clone(),
+            annotations_only,
+            start_page,
+            start_annotation: start_annotation.clone(),
+            search: search.clone(),
+        };
+        let previous = if declined(&hash) {
+            None
+        } else {
+            crate::paths::earlier_hashes(&path, &hash)
+                .into_iter()
+                .map(|h| (reader_host::local_annotation_count(&h), h))
+                .find(|(n, _)| *n > 0)
+        };
         if let Some((carry, old)) = previous {
             if reader_host::local_annotation_count(&hash) == 0 {
                 crate::paths::record(&path, &hash);
@@ -1077,16 +1120,11 @@ fn open_with_hash(
                         if let Err(e) = reader_host::reattach_local(&old, &hash) {
                             toast(&widgets, &format!("Couldn't bring annotations over: {e}"));
                         }
+                    } else {
+                        // Don't ask again for this file.
+                        mark_declined(&hash);
                     }
-                    open_path_with_host(
-                        &widgets,
-                        path.clone(),
-                        LaunchOptions {
-                            title: title_override.clone(),
-                            annotations_only,
-                            ..LaunchOptions::default()
-                        },
-                    );
+                    reopen.open(&widgets, path.clone(), kind, hash.clone());
                 });
                 dialog.present();
                 return None;
@@ -1096,16 +1134,7 @@ fn open_with_hash(
             similar.filter(|_| reader_host::local_annotation_count(&hash) == 0)
         {
             crate::paths::record(&path, &hash);
-            offer_other_version(
-                widgets,
-                path,
-                kind,
-                hash,
-                old,
-                count,
-                title_override,
-                annotations_only,
-            );
+            offer_other_version(widgets, path, kind, hash, old, count, reopen);
             return None;
         }
         crate::paths::record(&path, &hash);
@@ -1116,6 +1145,7 @@ fn open_with_hash(
         crate::porog_status::resume_args(&path, override_.as_ref(), title_override.as_deref());
     let title = title_override
         .filter(|t| !t.trim().is_empty())
+        .or(sniffed_title)
         .or_else(|| sniff_title(kind, &path))
         .unwrap_or_else(|| file_stem(&path).unwrap_or_else(|| "Untitled".to_string()));
 

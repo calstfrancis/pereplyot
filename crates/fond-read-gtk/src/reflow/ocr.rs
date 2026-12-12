@@ -27,6 +27,18 @@ pub fn tesseract() -> Option<PathBuf> {
     candidates.into_iter().find(|p| p.is_file())
 }
 
+fn nice() -> Option<PathBuf> {
+    static NICE: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
+    NICE.get_or_init(|| {
+        std::env::var_os("PATH").and_then(|paths| {
+            std::env::split_paths(&paths)
+                .map(|d| d.join("nice"))
+                .find(|p| p.is_file())
+        })
+    })
+    .clone()
+}
+
 /// Where downloaded language data lives, searched after the system's own.
 pub fn tessdata_dir() -> PathBuf {
     glib::home_dir().join(".local/share/pereplyot/tessdata")
@@ -328,9 +340,21 @@ pub fn ocr_page(
 }
 
 fn run(program: &Path, image: &[u8], lang: &str) -> Option<String> {
-    let mut child = Command::new(program)
+    // A distro's Tesseract spreads each page over every core with OpenMP, so background
+    // recognition of a whole book left nothing for the reader itself; one core each, at low
+    // priority, keeps the window responsive.
+    let mut command = match nice() {
+        Some(nice) => {
+            let mut c = Command::new(nice);
+            c.args(["-n", "15"]).arg(program);
+            c
+        }
+        None => Command::new(program),
+    };
+    let mut child = command
         .args(["stdin", "stdout", "-l", lang, "--psm", "3", "tsv"])
         .env("TESSDATA_PREFIX", tessdata_prefix())
+        .env("OMP_THREAD_LIMIT", "1")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())

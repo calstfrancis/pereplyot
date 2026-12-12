@@ -10,9 +10,9 @@ use super::*;
 use crate::reflow::model::Word;
 use crate::reflow::ocr;
 
-// Tesseract is single-threaded per page; two keeps the page in view and the next one going
-// without taking the whole machine.
-const WORKERS: usize = 2;
+// Whole-book recognition starts on its own when a scan is opened, so it stays on one core and
+// leaves the rest to the reader; the page in view is still done first.
+const WORKERS: usize = 1;
 
 #[derive(Default)]
 pub(super) struct ScanText {

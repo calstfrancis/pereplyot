@@ -325,6 +325,9 @@ pub fn build(widgets: &Rc<Widgets>) -> NotesPage {
             selected_label.set_text(&format!("{n} selected"));
         })
     };
+    // Searching re-reads every annotations file, so it runs off the GTK thread; only the newest
+    // search's results are shown, however the earlier ones finish.
+    let generation = Rc::new(std::cell::Cell::new(0u64));
     let refresh: Rc<dyn Fn()> = {
         let widgets = widgets.clone();
         let search = search.clone();
@@ -336,9 +339,8 @@ pub fn build(widgets: &Rc<Widgets>) -> NotesPage {
         let chosen = chosen.clone();
         let update_actions = update_actions.clone();
         Rc::new(move || {
-            while let Some(child) = body.first_child() {
-                body.remove(&child);
-            }
+            let current = generation.get() + 1;
+            generation.set(current);
             let hex = match colour.selected() {
                 0 => None,
                 i => HIGHLIGHT_COLORS.get(i as usize - 1).map(|c| c.hex),
@@ -351,59 +353,78 @@ pub fn build(widgets: &Rc<Widgets>) -> NotesPage {
                 .cloned()
                 .collect::<Vec<_>>()
                 .join(" ");
-            let hits = notes_index::search_with(
-                &widgets.library.borrow(),
-                &notes_index::Filter {
-                    text,
-                    colour: hex.map(str::to_string),
-                    tags: parsed.tags.clone(),
-                    ..notes_index::Filter::default()
-                },
-            );
-            let total = hits.len();
+            let filter = notes_index::Filter {
+                text,
+                colour: hex.map(str::to_string),
+                tags: parsed.tags.clone(),
+                ..notes_index::Filter::default()
+            };
+            let library = widgets.library.borrow().clone();
             let by = match group.selected() {
                 1 => Grouping::Tag,
                 2 => Grouping::None,
                 _ => Grouping::Document,
             };
-            for (name, items) in group_of(hits, by) {
-                let list = gtk4::ListBox::new();
-                list.set_selection_mode(gtk4::SelectionMode::None);
-                list.add_css_class("boxed-list");
-                for hit in items {
-                    list.append(&selectable_row(
-                        &widgets,
-                        hit,
-                        chosen.clone(),
-                        update_actions.clone(),
-                    ));
+            let nothing_chosen = search.text().is_empty() && hex.is_none();
+            let (generation, widgets, body, empty, count, chosen, update_actions) = (
+                generation.clone(),
+                widgets.clone(),
+                body.clone(),
+                empty.clone(),
+                count.clone(),
+                chosen.clone(),
+                update_actions.clone(),
+            );
+            glib::spawn_future_local(async move {
+                let hits = gio::spawn_blocking(move || notes_index::search_with(&library, &filter))
+                    .await
+                    .unwrap_or_default();
+                if generation.get() != current {
+                    return;
                 }
-                if by == Grouping::None {
-                    body.append(&list);
+                while let Some(child) = body.first_child() {
+                    body.remove(&child);
+                }
+                let total = hits.len();
+                for (name, items) in group_of(hits, by) {
+                    let list = gtk4::ListBox::new();
+                    list.set_selection_mode(gtk4::SelectionMode::None);
+                    list.add_css_class("boxed-list");
+                    for hit in items {
+                        list.append(&selectable_row(
+                            &widgets,
+                            hit,
+                            chosen.clone(),
+                            update_actions.clone(),
+                        ));
+                    }
+                    if by == Grouping::None {
+                        body.append(&list);
+                    } else {
+                        let heading = gtk4::Label::new(Some(&name));
+                        heading.add_css_class("heading");
+                        heading.set_xalign(0.0);
+                        let section = gtk4::Box::new(gtk4::Orientation::Vertical, 6);
+                        section.append(&heading);
+                        section.append(&list);
+                        body.append(&section);
+                    }
+                }
+                body.set_visible(total > 0);
+                count.set_visible(total > 0);
+                empty.set_visible(total == 0);
+                empty.set_text(if nothing_chosen {
+                    "No notes yet — highlight something in a document and it will appear here."
                 } else {
-                    let heading = gtk4::Label::new(Some(&name));
-                    heading.add_css_class("heading");
-                    heading.set_xalign(0.0);
-                    let section = gtk4::Box::new(gtk4::Orientation::Vertical, 6);
-                    section.append(&heading);
-                    section.append(&list);
-                    body.append(&section);
-                }
-            }
-            body.set_visible(total > 0);
-            count.set_visible(total > 0);
-            empty.set_visible(total == 0);
-            empty.set_text(if search.text().is_empty() && hex.is_none() {
-                "No notes yet — highlight something in a document and it will appear here."
-            } else {
-                "Nothing matches."
+                    "Nothing matches."
+                });
+                count.set_text(&if total >= notes_index::MAX_HITS {
+                    format!("{total}+ results — narrow the search to see the rest")
+                } else {
+                    format!("{total} result(s)")
+                });
+                update_actions();
             });
-            count.set_text(&if total >= notes_index::MAX_HITS {
-                format!("{total}+ results — narrow the search to see the rest")
-            } else {
-                format!("{total} result(s)")
-            });
-            update_actions();
         })
     };
 

@@ -80,7 +80,7 @@ enum ParsedArgs {
 /// [--progress-file=<path>] <file>` for a launch on Kartoteka's/Sputnik's behalf. See
 /// `reader_host::HostOverride`'s doc comment for what each mode means; this function only
 /// parses, it doesn't validate the paths exist.
-fn parse_args(args: &[std::ffi::OsString]) -> Result<ParsedArgs, String> {
+fn parse_args(args: &[std::ffi::OsString], cwd: Option<PathBuf>) -> Result<ParsedArgs, String> {
     let mut vault: Option<PathBuf> = None;
     let mut key: Option<String> = None;
     let mut annotations_file: Option<PathBuf> = None;
@@ -149,6 +149,18 @@ fn parse_args(args: &[std::ffi::OsString]) -> Result<ParsedArgs, String> {
         return Ok(ParsedArgs::Launcher);
     };
 
+    // A relative path means relative to where this command was typed, not to the
+    // already-running process that GLib hands the arguments to.
+    let file = resolve_against(cwd.clone(), file);
+    let more: Vec<PathBuf> = more
+        .into_iter()
+        .map(|f| resolve_against(cwd.clone(), f))
+        .collect();
+
+    let vault = vault.map(|p| resolve_against(cwd.clone(), p));
+    let annotations_file = annotations_file.map(|p| resolve_against(cwd.clone(), p));
+    let progress_file = progress_file.map(|p| resolve_against(cwd.clone(), p));
+
     let host_override = match (vault, key, annotations_file, progress_file) {
         (None, None, None, None) => None,
         (Some(root), Some(key), None, None) => {
@@ -186,7 +198,7 @@ fn parse_args(args: &[std::ffi::OsString]) -> Result<ParsedArgs, String> {
             start_annotation,
             start_page,
             search,
-            similar: None,
+            ..ui::window::LaunchOptions::default()
         }),
     })
 }
@@ -246,7 +258,17 @@ fn extract_text(file: &std::path::Path) -> Result<String, String> {
             // An EPUB: fond-doc reads those from a path.
             let tmp =
                 std::env::temp_dir().join(format!("pereplyot-extract-{}.epub", std::process::id()));
-            std::fs::write(&tmp, &bytes).map_err(|e| e.to_string())?;
+            // `create_new` refuses a file or link someone else left at this name.
+            let _ = std::fs::remove_file(&tmp);
+            {
+                use std::io::Write;
+                std::fs::OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .open(&tmp)
+                    .and_then(|mut f| f.write_all(&bytes))
+                    .map_err(|e| e.to_string())?;
+            }
             let text = fond_doc::epub::extract_text(&tmp).map_err(|e| e.to_string());
             let _ = std::fs::remove_file(&tmp);
             return text;
@@ -301,6 +323,8 @@ fn main() -> glib::ExitCode {
         .application_id(APP_ID)
         .flags(gio::ApplicationFlags::HANDLES_COMMAND_LINE)
         .build();
+    // Runs in the first instance only; a second one hands its arguments over and exits.
+    app.connect_startup(|_| fond_read_gtk::pdf::forget_unlocked_copies());
 
     // Built lazily, on first invocation — and reused across a second one (e.g. a file
     // manager's "Open With" while Pereplyot is already running relays through GLib's
@@ -369,10 +393,15 @@ fn main() -> glib::ExitCode {
             // `args[0]` is the invoked binary's own path — GLib includes it, unlike
             // `std::env::args().skip(1)`'s usual convention, so it's stripped here rather
             // than expected of every caller.
-            let parsed = match parse_args(args.get(1..).unwrap_or_default()) {
+            let parsed = match parse_args(args.get(1..).unwrap_or_default(), cmdline.cwd()) {
                 Ok(p) => p,
                 Err(e) => {
                     eprintln!("pereplyot: {e}");
+                    // A link clicked in another app has no terminal to show this in.
+                    let widgets = ensure_window(app);
+                    launcher_shown.set(true);
+                    widgets.window.present();
+                    ui::toast(&widgets, &e);
                     return glib::ExitCode::FAILURE;
                 }
             };
@@ -390,13 +419,6 @@ fn main() -> glib::ExitCode {
                     more,
                     options,
                 } => {
-                    // A relative path means relative to where this command was typed, not to
-                    // the already-running process that GLib hands the arguments to.
-                    let file = resolve_against(cmdline.cwd(), file);
-                    let more: Vec<PathBuf> = more
-                        .into_iter()
-                        .map(|f| resolve_against(cmdline.cwd(), f))
-                        .collect();
                     if launcher_shown.get() {
                         widgets.window.present();
                     }
@@ -444,6 +466,22 @@ mod tests {
 
     fn args(a: &[&str]) -> Vec<OsString> {
         a.iter().map(OsString::from).collect()
+    }
+
+    fn parse_args(a: &[OsString]) -> Result<ParsedArgs, String> {
+        super::parse_args(a, None)
+    }
+
+    #[test]
+    fn a_relative_file_is_hashed_where_the_command_was_typed() {
+        let f = temp_file();
+        let dir = f.parent().unwrap().to_path_buf();
+        let name = f.file_name().unwrap().to_str().unwrap().to_string();
+        match super::parse_args(&args(&["--vault=/v", "--key=k", &name]), Some(dir)) {
+            Ok(ParsedArgs::Open { file, .. }) => assert_eq!(file, f),
+            Ok(_) => panic!(),
+            Err(e) => panic!("{e}"),
+        }
     }
 
     fn temp_file() -> PathBuf {
