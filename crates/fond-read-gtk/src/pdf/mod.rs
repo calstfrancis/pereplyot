@@ -295,6 +295,11 @@ impl ReaderState {
     }
 }
 
+/// Removes decrypted copies of password-protected PDFs. Call once when the app starts.
+pub fn forget_unlocked_copies() {
+    unlock::forget_all();
+}
+
 /// Parse an annotation's stored `#rrggbb` hex colour into RGBA at the standard highlight
 /// alpha (matching the original hardcoded `HIGHLIGHT_RGBA`'s opacity), falling back to that
 /// same amber for anything that doesn't parse — a hand-edited sidecar entry, or one written
@@ -305,9 +310,9 @@ pub(crate) fn annotation_rgba(hex: Option<&str>) -> [u8; 4] {
         if h.len() != 6 {
             return None;
         }
-        let r = u8::from_str_radix(&h[0..2], 16).ok()?;
-        let g = u8::from_str_radix(&h[2..4], 16).ok()?;
-        let b = u8::from_str_radix(&h[4..6], 16).ok()?;
+        let r = u8::from_str_radix(h.get(0..2)?, 16).ok()?;
+        let g = u8::from_str_radix(h.get(2..4)?, 16).ok()?;
+        let b = u8::from_str_radix(h.get(4..6)?, 16).ok()?;
         Some([r, g, b, HIGHLIGHT_RGBA[3]])
     });
     parsed.unwrap_or(HIGHLIGHT_RGBA)
@@ -957,6 +962,11 @@ fn build_reader(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_hand_edited_colour_with_accents_falls_back_instead_of_crashing() {
+        assert_eq!(annotation_rgba(Some("#a\u{e9}\u{e9}e")), HIGHLIGHT_RGBA);
+    }
 
     const MAX_HEADER_CHOICE_CHARS: usize = 10;
 

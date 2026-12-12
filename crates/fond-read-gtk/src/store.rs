@@ -63,7 +63,17 @@ impl SidecarSync {
             Loaded::Ok(s) => (s, None),
             Loaded::Missing => (fresh(), None),
             Loaded::Corrupt {
-                quarantined,
+                quarantined: None,
+                recovered_from_backup,
+            } => (
+                recovered_from_backup.unwrap_or_else(&fresh),
+                Some(
+                    "Couldn't read the annotations file just now; it has been left as it is. Reopen the document to try again."
+                        .to_string(),
+                ),
+            ),
+            Loaded::Corrupt {
+                quarantined: Some(quarantined),
                 recovered_from_backup,
             } => {
                 let name = quarantined

@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use crate::library::Library;
 use fond_read_gtk::history::DocKind;
 
-fn annotations_dir() -> PathBuf {
+pub fn annotations_dir() -> PathBuf {
     glib::user_data_dir().join("pereplyot").join("annotations")
 }
 
@@ -103,9 +103,12 @@ pub fn search_with(library: &Library, filter: &Filter) -> Vec<NoteHit> {
             continue;
         };
         let doc = docs.get(&hash);
-        let doc_title = doc
-            .map(|d| d.0.clone())
-            .unwrap_or_else(|| format!("Unknown document ({})", &hash[..hash.len().min(8)]));
+        let doc_title = doc.map(|d| d.0.clone()).unwrap_or_else(|| {
+            format!(
+                "Unknown document ({})",
+                hash.chars().take(8).collect::<String>()
+            )
+        });
         for a in sidecar.annotations {
             if let Some(want) = color_hex {
                 if !a

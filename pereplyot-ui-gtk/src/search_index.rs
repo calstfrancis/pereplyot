@@ -71,7 +71,11 @@ pub fn refresh(
             progress(i, total);
             let dir = dir.clone();
             let _ = gio::spawn_blocking(move || {
-                let (units, labels, chapters) = index::extract(&path, kind).unwrap_or_default();
+                // Left out on failure, so a file that was briefly unreadable is tried again
+                // next time rather than recorded as having no text.
+                let Some((units, labels, chapters)) = index::extract(&path, kind) else {
+                    return;
+                };
                 let ocr_pages = match kind {
                     DocKind::Pdf => fond_read_gtk::reflow::ocr::cached_pages(&path),
                     DocKind::Epub => 0,

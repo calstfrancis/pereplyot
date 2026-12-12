@@ -387,6 +387,7 @@ pub fn extract(path: &Path, kind: DocKind) -> Option<(Vec<String>, Vec<String>, 
                     .map(|s| s.to_string_lossy().into_owned())
                     .unwrap_or_default()
             ));
+            crate::epub::check_unpacked_size(path).ok()?;
             let _ = std::fs::remove_dir_all(&tmp);
             fond_doc::epub::extract_all(path, &tmp).ok()?;
             let mut units = Vec::new();

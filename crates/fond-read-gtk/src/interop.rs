@@ -13,9 +13,9 @@ fn parse_hex(hex: &str) -> Option<[u8; 3]> {
         return None;
     }
     Some([
-        u8::from_str_radix(&h[0..2], 16).ok()?,
-        u8::from_str_radix(&h[2..4], 16).ok()?,
-        u8::from_str_radix(&h[4..6], 16).ok()?,
+        u8::from_str_radix(h.get(0..2)?, 16).ok()?,
+        u8::from_str_radix(h.get(2..4)?, 16).ok()?,
+        u8::from_str_radix(h.get(4..6)?, 16).ok()?,
     ])
 }
 

@@ -121,9 +121,11 @@ fn copy_tree(from: &Path, to: &Path, count: &mut usize) -> std::io::Result<()> {
             continue;
         }
         let kind = entry.file_type()?;
+        // A linked file (a notebook kept elsewhere, say) is backed up as the file it points at.
+        let linked_file = kind.is_symlink() && entry.path().is_file();
         if kind.is_dir() {
             copy_tree(&entry.path(), &to.join(&name), count)?;
-        } else if kind.is_file() {
+        } else if kind.is_file() || linked_file {
             copy_verified(&entry.path(), &to.join(&name))?;
             *count += 1;
         }
@@ -171,10 +173,14 @@ pub fn back_up(data: &Path, dest: &Path, now: i64) -> Result<Backup, String> {
         };
         let json = serde_json::to_string_pretty(&manifest).map_err(std::io::Error::other)?;
         fsutil::write_atomic(&staging.join(MANIFEST), json.as_bytes())?;
-        let final_path = dest.join(&name);
-        if final_path.exists() {
-            fs::remove_dir_all(&final_path)?;
-        }
+        // The same local time comes round twice when the clocks go back: never replace a backup.
+        let final_path = (1..)
+            .map(|n| match n {
+                1 => dest.join(&name),
+                n => dest.join(format!("{name} ({n})")),
+            })
+            .find(|p| !p.exists())
+            .expect("an unused name");
         fs::rename(&staging, &final_path)?;
         if let Ok(d) = fs::File::open(dest) {
             let _ = d.sync_all();
@@ -227,6 +233,23 @@ fn add_if_missing(from: &Path, to: &Path) -> std::io::Result<bool> {
     }
     fsutil::write_atomic(to, &fs::read(from)?)?;
     Ok(true)
+}
+
+fn add_tree_if_missing(from: &Path, to: &Path, added: &mut usize) -> std::io::Result<()> {
+    for file in files_in(from) {
+        let Some(name) = file.file_name() else {
+            continue;
+        };
+        if add_if_missing(&file, &to.join(name))? {
+            *added += 1;
+        }
+    }
+    if let Ok(entries) = fs::read_dir(from) {
+        for dir in entries.flatten().filter(|e| e.path().is_dir()) {
+            add_tree_if_missing(&dir.path(), &to.join(dir.file_name()), added)?;
+        }
+    }
+    Ok(())
 }
 
 /// Bring back from `backup` whatever `data` lacks. Library entries are left to the caller, which
@@ -300,13 +323,8 @@ pub fn restore(
             r.notebooks += 1;
         }
     }
-    for from in files_in(&backup.join("meta")) {
-        let Some(name) = from.file_name() else {
-            continue;
-        };
-        if add_if_missing(&from, &data.join("meta").join(name)).map_err(io)? {
-            r.other_files += 1;
-        }
+    for dir in ["meta", "bib", "layers", "matrices", "review"] {
+        add_tree_if_missing(&backup.join(dir), &data.join(dir), &mut r.other_files).map_err(io)?;
     }
     if let Ok(docs) = fs::read_dir(backup.join("versions")) {
         for doc in docs.flatten().filter(|d| d.path().is_dir()) {
@@ -459,5 +477,38 @@ mod tests {
         let again = restore(&b.path, &data, &|_| false, 3_000_000).unwrap();
         assert_eq!(again.documents + again.annotations + again.notebooks, 1);
         assert!(restore(&root, &data, &|_| false, 0).is_err());
+    }
+
+    #[test]
+    fn restoring_brings_back_references_layers_and_review() {
+        let root = scratch("restore-more");
+        let data = root.join("data");
+        write_notes(&data, "doc", &["a"]);
+        for (dir, file) in [
+            ("bib", "doc.json"),
+            ("layers/doc", "mine.json"),
+            ("review", "doc.json"),
+        ] {
+            fs::create_dir_all(data.join(dir)).unwrap();
+            fs::write(data.join(dir).join(file), "{}").unwrap();
+        }
+        let b = back_up(&data, &root.join("dest"), 1_000_000).unwrap();
+        for dir in ["bib", "layers", "review"] {
+            fs::remove_dir_all(data.join(dir)).unwrap();
+        }
+        let r = restore(&b.path, &data, &|_| false, 2_000_000).unwrap();
+        assert_eq!(r.other_files, 3);
+        assert!(data.join("layers/doc/mine.json").is_file());
+    }
+
+    #[test]
+    fn two_backups_in_the_same_second_both_survive() {
+        let root = scratch("same-second");
+        let data = root.join("data");
+        write_notes(&data, "doc", &["a"]);
+        let first = back_up(&data, &root.join("dest"), 1_000_000).unwrap();
+        let second = back_up(&data, &root.join("dest"), 1_000_000).unwrap();
+        assert_ne!(first.path, second.path);
+        assert!(first.path.is_dir() && second.path.is_dir());
     }
 }

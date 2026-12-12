@@ -272,16 +272,25 @@ impl Notebook {
         if header.is_some() {
             lines.next();
         }
+        let mut skipped: Vec<&str> = Vec::new();
         if lines.peek().is_some_and(|l| l.trim_end() == PREAMBLE_START) {
+            let mut ended = false;
             for l in lines.by_ref() {
+                skipped.push(l);
                 if l.trim_end() == PREAMBLE_END {
+                    ended = true;
                     break;
                 }
+            }
+            // With the end marker gone the preamble can't be told from the writing after it, so
+            // all of it is kept as writing rather than dropped on the next save.
+            if ended {
+                skipped.clear();
             }
         }
         let mut blocks: Vec<Block> = Vec::new();
         let mut pending = String::new();
-        for line in lines {
+        for line in skipped.into_iter().chain(lines) {
             match parse_quote_line(line) {
                 Some(q) => {
                     if !pending.is_empty() {
@@ -1070,6 +1079,15 @@ mod tests {
             .push(Block::Text("\nAnd then a paragraph.\n".into()));
         let back = Notebook::parse("thesis", &nb.to_file());
         assert_eq!(back, nb);
+    }
+
+    #[test]
+    fn writing_survives_a_deleted_preamble_end_marker() {
+        let mut nb = Notebook::parse("thesis", "");
+        nb.blocks.push(Block::Text("My argument.\n".into()));
+        let damaged = nb.to_file().replace(&format!("{PREAMBLE_END}\n"), "");
+        let back = Notebook::parse("thesis", &damaged);
+        assert!(back.body().contains("My argument."));
     }
 
     #[test]

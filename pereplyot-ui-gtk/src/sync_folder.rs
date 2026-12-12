@@ -170,20 +170,31 @@ fn copy_into(src: &Path, dst: &Path, stamp: &str) -> std::io::Result<()> {
         if from.is_dir() {
             copy_into(&from, &to, stamp)?;
         } else if !to.exists() {
-            fs::copy(&from, &to)?;
+            copy_keeping_time(&from, &to)?;
         } else if fs::read(&from)? != fs::read(&to)? {
             // Both sides have this file and they differ: leave this one as a conflict copy to merge.
             let (stem, ext) = match name.rsplit_once('.') {
                 Some((s, e)) => (s.to_string(), format!(".{e}")),
                 None => (name.clone(), String::new()),
             };
-            fs::copy(
+            copy_keeping_time(
                 &from,
-                dst.join(format!("{stem}.sync-conflict-{stamp}-LOCAL{ext}")),
+                &dst.join(format!("{stem}.sync-conflict-{stamp}-LOCAL{ext}")),
             )?;
         }
     }
     Ok(())
+}
+
+/// The merge keeps whichever side changed last, so a copy must keep the time of its last change
+/// rather than look brand new and win every time.
+fn copy_keeping_time(from: &Path, to: &Path) -> std::io::Result<()> {
+    fs::copy(from, to)?;
+    let modified = fs::metadata(from)?.modified()?;
+    fs::File::options()
+        .write(true)
+        .open(to)?
+        .set_modified(modified)
 }
 
 fn stamp() -> String {
@@ -373,6 +384,27 @@ mod tests {
         )
         .unwrap();
         assert_eq!(merged.annotations.len(), 2, "both devices' marks survive");
+        let _ = fs::remove_dir_all(&src);
+        let _ = fs::remove_dir_all(&dst);
+    }
+    #[test]
+    fn joining_keeps_the_newer_library_from_the_other_computer() {
+        let (src, dst) = (scratch("old-src"), scratch("old-dst"));
+        fs::create_dir_all(&src).unwrap();
+        fs::create_dir_all(&dst).unwrap();
+        fs::write(src.join("library.json"), r#"{"who":"joining"}"#).unwrap();
+        let an_hour_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+        fs::File::options()
+            .write(true)
+            .open(src.join("library.json"))
+            .unwrap()
+            .set_modified(an_hour_ago)
+            .unwrap();
+        fs::write(dst.join("library.json"), r#"{"who":"other"}"#).unwrap();
+        copy_into(&src, &dst, "20260101-101010").unwrap();
+        resolve_conflicts(&dst);
+        let kept = fs::read_to_string(dst.join("library.json")).unwrap();
+        assert!(kept.contains("other"), "{kept}");
         let _ = fs::remove_dir_all(&src);
         let _ = fs::remove_dir_all(&dst);
     }

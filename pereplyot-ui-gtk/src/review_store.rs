@@ -105,11 +105,24 @@ pub fn sync(library: &Library) {
                 .file_stem()
                 .map(|s| s.to_string_lossy().into_owned())
             {
-                if e.path().extension().is_some_and(|x| x == "json") && !have.contains(&stem) {
+                if e.path().extension().is_some_and(|x| x == "json")
+                    && !have.contains(&stem)
+                    && notes_readable(&stem)
+                {
                     save(&stem, &[]);
                 }
             }
         }
+    }
+}
+
+/// Whether a document's notes could be read just now, or are gone: a file that couldn't be read
+/// says nothing about whether anything in it is still marked to remember.
+fn notes_readable(hash: &str) -> bool {
+    let path = notes_index::annotations_dir().join(format!("{hash}.json"));
+    match std::fs::read_to_string(&path) {
+        Ok(text) => fond_annot::AnnotationSidecar::parse(&text, &path).is_ok(),
+        Err(e) => e.kind() == std::io::ErrorKind::NotFound,
     }
 }
 

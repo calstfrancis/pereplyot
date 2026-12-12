@@ -76,7 +76,7 @@ fn hex_rgb(hex: &str) -> Option<[i32; 3]> {
     if h.len() < 6 {
         return None;
     }
-    let v = |i: usize| i32::from_str_radix(&h[i..i + 2], 16).ok();
+    let v = |i: usize| i32::from_str_radix(h.get(i..i + 2)?, 16).ok();
     Some([v(0)?, v(2)?, v(4)?])
 }
 

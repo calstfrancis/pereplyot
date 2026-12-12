@@ -43,13 +43,17 @@ pub fn path_for(folder: &Path, title: &str, hash: &str) -> PathBuf {
 /// Whether the file at `path` is the one this program writes for `hash` (it names the document in
 /// its front matter), as opposed to somebody's own note that happens to share the name.
 fn is_ours(path: &Path, hash: &str) -> bool {
+    head(path).contains(&format!("pereplyot-hash: {}", yaml(hash)))
+}
+
+fn head(path: &Path) -> String {
     use std::io::Read;
     let Ok(mut file) = std::fs::File::open(path) else {
-        return false;
+        return String::new();
     };
     let mut head = vec![0u8; 2048];
     let n = file.read(&mut head).unwrap_or(0);
-    String::from_utf8_lossy(&head[..n]).contains(&format!("pereplyot-hash: {}", yaml(hash)))
+    String::from_utf8_lossy(&head[..n]).into_owned()
 }
 
 /// Where to write the notes for a document: `Title.md`, unless that name already belongs to a
@@ -180,14 +184,15 @@ pub fn write(folder: &Path, doc: &Document, sidecar: &AnnotationSidecar) -> Resu
     fond_read_gtk::fsutil::write_atomic(&path, render(doc, sidecar).as_bytes())
         .map_err(|e| e.to_string())?;
     if first_time_here {
-        remove_renamed(folder, doc.hash, &path);
+        remove_renamed(folder, doc.hash, doc.title, &path);
     }
     Ok(())
 }
 
 /// The document's notes written under an earlier title are ours and now stale: remove them. Only
 /// looked for when a file is created, so an ordinary save never reads the folder through.
-fn remove_renamed(folder: &Path, hash: &str, current: &Path) {
+fn remove_renamed(folder: &Path, hash: &str, title: &str, current: &Path) {
+    let title_line = format!("title: {}\n", yaml(title));
     let Ok(entries) = std::fs::read_dir(folder) else {
         return;
     };
@@ -196,8 +201,13 @@ fn remove_renamed(folder: &Path, hash: &str, current: &Path) {
         if path == current || path.extension().map_or(true, |e| e != "md") {
             continue;
         }
-        if entry.metadata().is_ok_and(|m| m.is_file()) && is_ours(&path, hash) {
+        // A copy the person made themselves still carries the current title; leave it.
+        if entry.metadata().is_ok_and(|m| m.is_file())
+            && is_ours(&path, hash)
+            && !head(&path).contains(&title_line)
+        {
             let _ = std::fs::remove_file(&path);
+            let _ = std::fs::remove_file(path.with_extension("md.bak"));
         }
     }
 }
@@ -322,6 +332,29 @@ mod tests {
         assert!(dir.join("New Title.md").is_file());
         assert!(!dir.join("Old Title.md").exists());
         assert!(dir.join("Someone else.md").is_file());
+        assert!(!dir.join("Old Title.md.bak").exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_copy_the_person_made_is_left_alone() {
+        let dir = std::env::temp_dir().join(format!("pp-md-copy-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let sc = sidecar(
+            r#"{"schema":1,"key":"k","annotations":[{"id":"a","kind":"highlight","page":1,"snippet":"q"}]}"#,
+        );
+        let doc = Document {
+            title: "Book",
+            hash: "c0ffee",
+            citation_key: None,
+            source: Path::new("/b.pdf"),
+        };
+        write(&dir, &doc, &sc).unwrap();
+        std::fs::copy(dir.join("Book.md"), dir.join("Book copy.md")).unwrap();
+        std::fs::remove_file(dir.join("Book.md")).unwrap();
+        write(&dir, &doc, &sc).unwrap();
+        assert!(dir.join("Book copy.md").is_file());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

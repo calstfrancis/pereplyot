@@ -54,6 +54,7 @@ pub fn cover_bytes(epub: &Path) -> Option<Vec<u8>> {
             .map(|s| s.to_string_lossy().into_owned())
             .unwrap_or_default()
     ));
+    crate::epub::check_unpacked_size(epub).ok()?;
     let _ = std::fs::remove_dir_all(&tmp);
     fond_doc::epub::extract_all(epub, &tmp).ok()?;
     let found = (|| {

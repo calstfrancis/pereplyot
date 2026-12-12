@@ -32,6 +32,11 @@ pub(super) fn extras_for(path: &std::path::Path) -> Option<Extras> {
     serde_json::from_slice(&std::fs::read(extras_path(path)).ok()?).ok()
 }
 
+/// No tab is open when the app starts, so any unlocked copy left then outlived a crash.
+pub(super) fn forget_all() {
+    let _ = std::fs::remove_dir_all(unlocked_dir());
+}
+
 pub(super) fn forget(path: &std::path::Path) {
     if path.parent() == Some(unlocked_dir().as_path()) {
         let _ = std::fs::remove_file(path);

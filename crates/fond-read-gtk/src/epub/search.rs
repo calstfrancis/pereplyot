@@ -50,14 +50,9 @@ pub(super) fn epub_search_whole_book(
         return Vec::new();
     }
     let texts = epub_chapter_texts(state);
-    let needle = query.to_lowercase();
     let mut results = Vec::new();
     'chapters: for (chapter, text) in texts.iter().enumerate() {
-        let haystack = text.to_lowercase();
-        let mut search_from = 0;
-        while let Some(rel_idx) = haystack[search_from..].find(&needle) {
-            let idx = search_from + rel_idx;
-            let end = idx + needle.len();
+        for (idx, end) in find_case_insensitive(text, query) {
             let ctx_start = text[..idx]
                 .char_indices()
                 .rev()
@@ -79,8 +74,63 @@ pub(super) fn epub_search_whole_book(
             if results.len() >= EPUB_WHOLE_BOOK_MATCH_LIMIT {
                 break 'chapters;
             }
-            search_from = end;
         }
     }
     results
+}
+
+/// Every case-insensitive match of `query` in `text`, as byte ranges into `text` itself.
+/// Lowercasing can change a character's length ("İ" is two bytes, its lowercase three), so
+/// positions found in the lowercased copy are mapped back to whole characters of the original.
+fn find_case_insensitive(text: &str, query: &str) -> Vec<(usize, usize)> {
+    let needle = query.to_lowercase();
+    if needle.is_empty() {
+        return Vec::new();
+    }
+    let mut haystack = String::with_capacity(text.len());
+    // For each byte of `haystack`, the original character it came from: (start, end).
+    let mut origin: Vec<(usize, usize)> = Vec::with_capacity(text.len());
+    for (i, c) in text.char_indices() {
+        let span = (i, i + c.len_utf8());
+        for l in c.to_lowercase() {
+            haystack.push(l);
+            origin.extend(std::iter::repeat(span).take(l.len_utf8()));
+        }
+    }
+    let mut out = Vec::new();
+    let mut from = 0;
+    while let Some(rel) = haystack[from..].find(&needle) {
+        let start = from + rel;
+        let end = start + needle.len();
+        out.push((origin[start].0, origin[end - 1].1));
+        from = end;
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::find_case_insensitive;
+
+    #[test]
+    fn matches_map_back_to_the_original_text() {
+        for (text, query) in [
+            ("İö x", "ö"),
+            ("İ şeyş", "ş"),
+            ("İİ ğa", "a"),
+            ("İstanbul", "i"),
+            ("İstanbul", "stan"),
+            ("Straße ẞ", "ß"),
+            ("Hello WORLD", "world"),
+        ] {
+            let hits = find_case_insensitive(text, query);
+            assert!(!hits.is_empty(), "{text:?} / {query:?}");
+            for (s, e) in hits {
+                assert!(text.is_char_boundary(s) && text.is_char_boundary(e) && s < e);
+            }
+        }
+        assert_eq!(find_case_insensitive("İstanbul", "stan"), vec![(2, 6)]);
+        assert_eq!(find_case_insensitive("a A a", "a").len(), 3);
+        assert!(find_case_insensitive("abc", "").is_empty());
+    }
 }

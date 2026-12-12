@@ -72,9 +72,10 @@ where
 pub enum Loaded<T> {
     Missing,
     Ok(T),
-    /// The file existed but didn't parse; it has been moved aside to `quarantined`.
+    /// The file existed but didn't parse, and has been moved aside to `quarantined`; or it
+    /// couldn't be read at all, and has been left where it is (`quarantined` is `None`).
     Corrupt {
-        quarantined: PathBuf,
+        quarantined: Option<PathBuf>,
         recovered_from_backup: Option<T>,
     },
 }
@@ -86,7 +87,14 @@ pub fn set_aside(path: &Path) -> PathBuf {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0);
-    let quarantined = sibling(path, &format!(".corrupt-{stamp}"));
+    // Never over an earlier set-aside copy from the same second.
+    let quarantined = (0..)
+        .map(|n| match n {
+            0 => sibling(path, &format!(".corrupt-{stamp}")),
+            n => sibling(path, &format!(".corrupt-{stamp}-{n}")),
+        })
+        .find(|p| fs::symlink_metadata(p).is_err())
+        .expect("an unused name");
     let _ = fs::rename(path, &quarantined);
     quarantined
 }
@@ -100,24 +108,40 @@ pub fn load_checked<T>(path: &Path, parse: impl Fn(&str) -> Option<T>) -> Loaded
     let mut attempt = 0;
     let text = loop {
         match fs::read_to_string(path) {
-            Ok(t) => break t,
+            Ok(t) => break Some(t),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Loaded::Missing,
-            Err(e) if e.kind() != std::io::ErrorKind::InvalidData && attempt < 3 => {
+            Err(e) if e.kind() == std::io::ErrorKind::InvalidData => break Some(String::new()),
+            Err(_) if attempt < 3 => {
                 attempt += 1;
                 std::thread::sleep(std::time::Duration::from_millis(60));
             }
-            Err(_) => break String::new(),
+            Err(_) => break None,
         }
+    };
+    let backup = || {
+        fs::read_to_string(sibling(path, ".bak"))
+            .ok()
+            .and_then(|t| parse(&t).map(|v| (t, v)))
+    };
+    let Some(text) = text else {
+        // Unreadable is not damaged: leave the file alone for the next try.
+        return Loaded::Corrupt {
+            quarantined: None,
+            recovered_from_backup: backup().map(|(_, v)| v),
+        };
     };
     if let Some(v) = parse(&text) {
         return Loaded::Ok(v);
     }
     let quarantined = set_aside(path);
-    let recovered_from_backup = fs::read_to_string(sibling(path, ".bak"))
-        .ok()
-        .and_then(|t| parse(&t));
+    let recovered_from_backup = backup().map(|(t, v)| {
+        // Put the recovered copy back in place, or the next load would find nothing and the
+        // next save but one would rotate the good backup away.
+        let _ = write_atomic(path, t.as_bytes());
+        v
+    });
     Loaded::Corrupt {
-        quarantined,
+        quarantined: Some(quarantined),
         recovered_from_backup,
     }
 }
@@ -175,12 +199,33 @@ mod tests {
                 quarantined,
                 recovered_from_backup,
             } => {
-                assert!(quarantined.exists());
-                assert!(!p.exists());
+                assert!(quarantined.unwrap().exists());
                 assert_eq!(recovered_from_backup, Some(7));
             }
             _ => panic!("expected corrupt"),
         }
+        // The recovered copy is back in place, so the next load still finds it.
+        assert!(matches!(load_checked(&p, parse_num), Loaded::Ok(7)));
+        write_atomic(&p, b"9").unwrap();
+        write_atomic(&p, b"10").unwrap();
+        assert!(matches!(load_checked(&p, parse_num), Loaded::Ok(10)));
+    }
+
+    #[test]
+    fn unreadable_file_is_left_in_place() {
+        let d = dir("unreadable");
+        let p = d.join("a.json");
+        write_atomic(&p, b"5").unwrap();
+        fs::rename(&p, sibling(&p, ".bak")).unwrap();
+        fs::create_dir(&p).unwrap();
+        match load_checked(&p, parse_num) {
+            Loaded::Corrupt {
+                quarantined: None,
+                recovered_from_backup,
+            } => assert_eq!(recovered_from_backup, Some(5)),
+            _ => panic!("expected unreadable"),
+        }
+        assert!(p.is_dir());
     }
 
     #[derive(serde::Serialize, serde::Deserialize, Default, Debug, PartialEq)]

@@ -54,7 +54,7 @@ pub(super) fn show_open_error(window: &adw::ApplicationWindow, detail: &str) {
 /// this it is far likelier to be built to fill the disk than to be read.
 const MAX_UNPACKED_BYTES: u64 = 4 * 1024 * 1024 * 1024;
 
-fn check_unpacked_size(blob: &std::path::Path) -> Result<(), String> {
+pub(crate) fn check_unpacked_size(blob: &std::path::Path) -> Result<(), String> {
     check_unpacked_size_within(blob, MAX_UNPACKED_BYTES)
 }
 

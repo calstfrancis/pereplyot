@@ -27,6 +27,7 @@ mod footnotes;
 mod highlights;
 mod keys;
 mod open_book;
+pub(crate) use open_book::check_unpacked_size;
 mod page_label;
 mod paged;
 pub(crate) mod pages;

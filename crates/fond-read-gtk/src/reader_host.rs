@@ -433,10 +433,13 @@ fn wire_host(host: &gtk4::Window, set_content: impl FnOnce(&adw::ToolbarView)) -
     // matter which window/view the page has moved through since it was opened. Always
     // confirms immediately — there is never anything here worth blocking a close over.
     tab_view.connect_close_page(move |view, page| {
-        unsafe {
-            if let Some(on_close) = page.data::<Rc<dyn Fn()>>(ON_CLOSE_DATA_KEY) {
-                (on_close.as_ref())();
-            }
+        // Cloned out first: the hook may replace or drop the data it was stored in.
+        let on_close = unsafe {
+            page.data::<Rc<dyn Fn()>>(ON_CLOSE_DATA_KEY)
+                .map(|h| h.as_ref().clone())
+        };
+        if let Some(on_close) = on_close {
+            on_close();
         }
         view.close_page_finish(page, true);
         glib::Propagation::Stop
@@ -471,10 +474,12 @@ fn wire_host(host: &gtk4::Window, set_content: impl FnOnce(&adw::ToolbarView)) -
                 else {
                     continue;
                 };
-                unsafe {
-                    if let Some(on_close) = page.data::<Rc<dyn Fn()>>(ON_CLOSE_DATA_KEY) {
-                        (on_close.as_ref())();
-                    }
+                let on_close = unsafe {
+                    page.data::<Rc<dyn Fn()>>(ON_CLOSE_DATA_KEY)
+                        .map(|h| h.as_ref().clone())
+                };
+                if let Some(on_close) = on_close {
+                    on_close();
                 }
             }
             glib::Propagation::Proceed
