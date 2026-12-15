@@ -11,7 +11,7 @@ FAILS=0
 APP_PGID=""
 
 cleanup() {
-    stop_app
+    declare -F stop_app >/dev/null && stop_app
     [ -n "${XVFB_PID:-}" ] && kill "$XVFB_PID" 2>/dev/null
     if [ -n "${SMOKE_KEEP:-}" ]; then echo "kept $WORK"; else rm -rf "$WORK"; fi
 }
@@ -33,10 +33,10 @@ cat >"$WORK/session.conf" <<'CONF'
 <policy context="default"><allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/></policy></busconfig>
 CONF
 
-Xvfb -displayfd 3 -screen 0 1400x900x24 3>"$WORK/display" >/dev/null 2>&1 &
+Xvfb -displayfd 3 -screen 0 1400x900x24 3>"$WORK/display" >"$WORK/xvfb.log" 2>&1 &
 XVFB_PID=$!
-for _ in $(seq 50); do [ -s "$WORK/display" ] && break; sleep 0.1; done
-[ -s "$WORK/display" ] || { echo "Xvfb did not start"; exit 2; }
+for _ in $(seq 300); do [ -s "$WORK/display" ] && break; sleep 0.1; done
+[ -s "$WORK/display" ] || { echo "Xvfb did not start"; cat "$WORK/xvfb.log"; exit 2; }
 export DISPLAY=":$(tr -d '\n' <"$WORK/display")"
 
 start_app() {
