@@ -67,7 +67,7 @@ pub fn load(stem: &str) -> Option<Def> {
 
 pub fn save(stem: &str, def: &Def) {
     if let Ok(json) = serde_json::to_string_pretty(def) {
-        let _ = fsutil::write_atomic(&path_of(stem), json.as_bytes());
+        fsutil::save_reporting(&path_of(stem), json.as_bytes(), "the synthesis matrix");
     }
 }
 

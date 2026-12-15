@@ -103,7 +103,7 @@ impl Config {
 
     pub fn save(&self) {
         if let Ok(json) = serde_json::to_string_pretty(self) {
-            let _ = fond_read_gtk::fsutil::write_atomic(&config_path(), json.as_bytes());
+            fond_read_gtk::fsutil::save_reporting(&config_path(), json.as_bytes(), "your settings");
         }
     }
 

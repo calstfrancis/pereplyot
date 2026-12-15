@@ -47,7 +47,7 @@ fn save(hash: &str, cards: &[Card]) {
         return;
     }
     if let Ok(json) = serde_json::to_string_pretty(cards) {
-        let _ = fsutil::write_atomic(&path_of(hash), json.as_bytes());
+        fsutil::save_reporting(&path_of(hash), json.as_bytes(), "the review schedule");
     }
 }
 

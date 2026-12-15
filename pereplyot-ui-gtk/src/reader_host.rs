@@ -78,7 +78,11 @@ impl LocalMeta {
 
     fn save(&self, hash: &str) {
         if let Ok(json) = serde_json::to_string_pretty(self) {
-            let _ = fsutil::write_atomic(&Self::path(hash), json.as_bytes());
+            fsutil::save_reporting(
+                &Self::path(hash),
+                json.as_bytes(),
+                "your bookmarks and pins",
+            );
         }
     }
 }
@@ -637,7 +641,12 @@ impl VaultReaderHost {
             .map(|n| n.unwrap_or_default())
         {
             f(&mut note);
-            let _ = self.library.write_note(&self.key, &note);
+            if let Err(e) = self.library.write_note(&self.key, &note) {
+                fsutil::report_save_problem(
+                    "the vault note",
+                    &std::io::Error::other(e.to_string()),
+                );
+            }
         }
     }
 }
@@ -839,7 +848,7 @@ impl ReaderHost for ExternalPathReaderHost {
             return;
         };
         if let Ok(json) = serde_json::to_string_pretty(&progress) {
-            let _ = fsutil::write_atomic(path, json.as_bytes());
+            fsutil::save_reporting(path, json.as_bytes(), "your reading position");
         }
     }
 

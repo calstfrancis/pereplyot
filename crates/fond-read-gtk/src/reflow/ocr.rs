@@ -11,6 +11,19 @@ use pdfium_render::prelude::{PdfDocument, PdfRenderConfig, Pixels};
 use super::model::{RawPage, Word};
 
 const DPI: f32 = 300.0;
+/// Most pixels a page is rendered with for recognition. A poster at 300 dpi would need well over
+/// a gigabyte; past this it is read at a lower resolution instead.
+const MAX_OCR_PX: f32 = 36_000_000.0;
+
+/// The resolution a page of `width` × `height` points is recognised at.
+fn dpi_for(width: f32, height: f32) -> f32 {
+    let at_full = (width * DPI / 72.0) * (height * DPI / 72.0);
+    if at_full <= MAX_OCR_PX {
+        DPI
+    } else {
+        DPI * (MAX_OCR_PX / at_full).sqrt()
+    }
+}
 /// Words Tesseract is less sure of than this (0–100) are left out rather than shown as noise.
 const MIN_CONFIDENCE: f32 = 35.0;
 
@@ -76,7 +89,11 @@ pub fn chosen_languages() -> Vec<String> {
 
 pub fn choose_languages(codes: &[String]) {
     if let Ok(json) = serde_json::to_string(codes) {
-        let _ = crate::fsutil::write_atomic(&settings_path(), json.as_bytes());
+        crate::fsutil::save_reporting(
+            &settings_path(),
+            json.as_bytes(),
+            "the text recognition languages",
+        );
     }
 }
 
@@ -223,15 +240,16 @@ pub fn cache_dir(path: &Path) -> PathBuf {
 /// Page `index` as recognised earlier, if it was; never runs Tesseract.
 pub fn cached_page(doc: &PdfDocument<'_>, index: u16, lang: &str, cache: &Path) -> Option<RawPage> {
     let tsv = std::fs::read_to_string(cache_file(cache, index, lang)).ok()?;
-    let words = parse_tsv(&tsv, DPI);
+    let page = doc.pages().get(index).ok()?;
+    let (width, height) = (page.width().value, page.height().value);
+    let words = parse_tsv(&tsv, dpi_for(width, height));
     if words.is_empty() {
         return None;
     }
-    let page = doc.pages().get(index).ok()?;
     Some(RawPage {
         page: index,
-        width: page.width().value,
-        height: page.height().value,
+        width,
+        height,
         words,
         graphics: Vec::new(),
     })
@@ -311,7 +329,7 @@ pub fn ocr_page(
                 // Another thread finished this page while we waited.
                 Ok(tsv) => tsv,
                 Err(_) => {
-                    let target = (width * DPI / 72.0) as Pixels;
+                    let target = (width * dpi_for(width, height) / 72.0) as Pixels;
                     let bitmap = page
                         .render_with_config(&PdfRenderConfig::new().set_target_width(target))
                         .ok()?;
@@ -329,7 +347,7 @@ pub fn ocr_page(
             }
         }
     };
-    let words = parse_tsv(&tsv, DPI);
+    let words = parse_tsv(&tsv, dpi_for(width, height));
     (!words.is_empty()).then_some(RawPage {
         page: index,
         width,
@@ -459,6 +477,15 @@ fn tessdata_prefix() -> std::ffi::OsString {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_poster_is_recognised_at_a_lower_resolution_and_a_page_at_full() {
+        assert_eq!(dpi_for(595.0, 842.0), DPI);
+        let (w, h) = (2384.0, 3370.0); // A0
+        let dpi = dpi_for(w, h);
+        assert!(dpi < DPI);
+        assert!((w * dpi / 72.0) * (h * dpi / 72.0) <= MAX_OCR_PX * 1.001);
+    }
 
     const TSV: &str = "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n\
 1\t1\t0\t0\t0\t0\t0\t0\t2550\t3300\t-1\t\n\

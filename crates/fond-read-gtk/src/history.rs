@@ -74,7 +74,7 @@ pub fn load() -> Vec<HistoryEntry> {
 
 fn save(entries: &[HistoryEntry]) {
     if let Ok(json) = serde_json::to_string_pretty(entries) {
-        let _ = crate::fsutil::write_atomic(&history_path(), json.as_bytes());
+        crate::fsutil::save_reporting(&history_path(), json.as_bytes(), "the History list");
     }
 }
 

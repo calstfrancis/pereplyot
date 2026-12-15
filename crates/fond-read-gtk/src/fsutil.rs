@@ -46,6 +46,75 @@ pub fn write_atomic(path: &Path, contents: &[u8]) -> std::io::Result<()> {
     Ok(())
 }
 
+type ShowMessage = Box<dyn Fn(&str)>;
+
+thread_local! {
+    static SAVE_PROBLEM_FALLBACK: std::cell::RefCell<Option<ShowMessage>> =
+        const { std::cell::RefCell::new(None) };
+    static LAST_SAVE_PROBLEM: std::cell::RefCell<Option<(String, std::time::Instant)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Where a save problem is shown when no reader window is open (the app's own window). Call on
+/// the GTK thread.
+pub fn set_save_problem_fallback(show: impl Fn(&str) + 'static) {
+    SAVE_PROBLEM_FALLBACK.with(|f| *f.borrow_mut() = Some(Box::new(show)));
+}
+
+/// The words shown when `what` couldn't be saved.
+pub fn save_problem_message(what: &str, err: &std::io::Error) -> String {
+    let reason = match err.kind() {
+        std::io::ErrorKind::PermissionDenied => "the folder can't be written to".to_string(),
+        std::io::ErrorKind::StorageFull => "the disk is full".to_string(),
+        std::io::ErrorKind::ReadOnlyFilesystem => "the disk is read-only".to_string(),
+        _ => err.to_string(),
+    };
+    format!("Couldn't save {what}: {reason}")
+}
+
+/// Tell the person that `what` couldn't be saved: a toast in the reader they're looking at, or
+/// the app's own window. The same message isn't repeated within a minute, so a save that runs
+/// every few seconds can't flood the window. Safe to call from any thread.
+pub fn report_save_problem(what: &str, err: &std::io::Error) {
+    let message = save_problem_message(what, err);
+    eprintln!("{message}");
+    glib::MainContext::default().invoke(move || {
+        if !gtk4::is_initialized_main_thread() {
+            return;
+        }
+        let repeat = LAST_SAVE_PROBLEM.with(|last| {
+            let mut last = last.borrow_mut();
+            let repeat = last.as_ref().is_some_and(|(m, at)| {
+                *m == message && at.elapsed() < std::time::Duration::from_secs(60)
+            });
+            if !repeat {
+                *last = Some((message.clone(), std::time::Instant::now()));
+            }
+            repeat
+        });
+        if repeat || crate::reader_host::toast_in_readers(&message) {
+            return;
+        }
+        SAVE_PROBLEM_FALLBACK.with(|f| {
+            if let Some(show) = f.borrow().as_ref() {
+                show(&message);
+            }
+        });
+    });
+}
+
+/// [`write_atomic`], telling the person if it fails (see [`report_save_problem`]). `what` names the
+/// thing in a sentence: "your bookmarks", "the Library".
+pub fn save_reporting(path: &Path, contents: &[u8], what: &str) -> bool {
+    match write_atomic(path, contents) {
+        Ok(()) => true,
+        Err(e) => {
+            report_save_problem(what, &e);
+            false
+        }
+    }
+}
+
 /// Parse a settings file one field at a time: a field of the wrong type (or a value out of
 /// range for it) is left at its default instead of discarding every other setting. `None` only
 /// when the text is not a JSON object at all.
@@ -226,6 +295,23 @@ mod tests {
             _ => panic!("expected unreadable"),
         }
         assert!(p.is_dir());
+    }
+
+    #[test]
+    fn a_failed_save_is_reported_and_says_why() {
+        let d = dir("failed-save");
+        let blocker = d.join("file");
+        fs::write(&blocker, b"x").unwrap();
+        assert!(!save_reporting(
+            &blocker.join("child.json"),
+            b"1",
+            "your bookmarks"
+        ));
+        let e = std::io::Error::from(std::io::ErrorKind::StorageFull);
+        assert_eq!(
+            save_problem_message("the Library", &e),
+            "Couldn't save the Library: the disk is full"
+        );
     }
 
     #[derive(serde::Serialize, serde::Deserialize, Default, Debug, PartialEq)]

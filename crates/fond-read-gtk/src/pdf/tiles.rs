@@ -5,12 +5,38 @@ pub(super) const TILE_PX: u32 = 1024;
 /// A page drawn wider than this (in device pixels) is drawn in tiles, so zooming in on a
 /// high-resolution screen never asks for one enormous bitmap.
 const TILING_FROM_PX: u32 = 3000;
+/// Most pixels a page is drawn with in one piece (64 MB as RGBA). A very tall page, such as a
+/// web page saved as PDF, passes it at an ordinary width and is drawn in tiles too.
+pub(super) const MAX_PIECE_PX: u64 = 16_000_000;
 /// Width of the whole-page picture kept under the tiles, shown stretched until they arrive.
 pub(super) const BACKDROP_PX: u32 = 1600;
+/// Most pixels in that picture, which a tall page would otherwise make enormous.
+const BACKDROP_MAX_PX: u64 = 4_000_000;
 const TILE_LAYER_NAME: &str = "tile-layer";
 
-pub(super) fn tiling(device_width: u32, rotation: u16) -> bool {
-    device_width > TILING_FROM_PX && rotation == 0
+/// Whether a page drawn `device_width` × `device_height` pixels is drawn in tiles.
+pub(super) fn tiling(device_width: u32, device_height: u32, rotation: u16) -> bool {
+    rotation == 0
+        && (device_width > TILING_FROM_PX
+            || device_width as u64 * device_height as u64 > MAX_PIECE_PX)
+}
+
+/// The widest a page of `page_w` × `page_h` points can be drawn and stay within `max_px` pixels,
+/// at most `want` wide.
+pub(super) fn width_within(want: u32, page_w: f32, page_h: f32, max_px: u64) -> u32 {
+    let aspect = page_h as f64 / (page_w as f64).max(1.0);
+    let widest = ((max_px as f64 / aspect.max(1e-6)).sqrt()).floor().max(1.0) as u32;
+    want.min(widest).max(1)
+}
+
+/// How wide the picture under a tiled page is drawn.
+pub(super) fn backdrop_width(device_width: u32, page_w: f32, page_h: f32) -> u32 {
+    width_within(
+        BACKDROP_PX.min(device_width),
+        page_w,
+        page_h,
+        BACKDROP_MAX_PX,
+    )
 }
 
 /// The layer, over a page's picture, that holds the sharp tiles of the part you can see.
@@ -42,14 +68,14 @@ pub(super) fn sync(r: &mut ReaderState, picture: &gtk4::Picture, page: u16) {
     };
     let scale = picture.scale_factor().max(1) as u32;
     let full_w = (READER_BASE_WIDTH * r.zoom).max(1.0) as u32 * scale;
-    if !tiling(full_w, r.rotation) {
+    let (page_w, page_h) = r.layout_size(page);
+    let full_h = (full_w as f64 * page_h as f64 / (page_w as f64).max(1.0)).round() as u32;
+    if !tiling(full_w, full_h, r.rotation) {
         while let Some(child) = layer.first_child() {
             layer.remove(&child);
         }
         return;
     }
-    let (page_w, page_h) = r.layout_size(page);
-    let full_h = (full_w as f64 * page_h as f64 / (page_w as f64).max(1.0)).round() as u32;
     let Some(viewport) = picture
         .ancestor(gtk4::ScrolledWindow::static_type())
         .and_then(|scrolled| scrolled.compute_bounds(picture))
@@ -138,5 +164,37 @@ pub(super) fn watch_paged_scroll(
             let page = reader.borrow().page;
             sync(&mut reader.borrow_mut(), &picture, page);
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_very_tall_page_is_tiled_and_its_backdrop_kept_small() {
+        // A web page saved as PDF: 600 × 20 000 points, drawn 1000 pixels wide.
+        let (w, h) = (1000u32, 33_334u32);
+        assert!(tiling(w, h, 0));
+        let backdrop = backdrop_width(w, 600.0, 20_000.0);
+        let backdrop_h = backdrop as u64 * 20_000 / 600;
+        assert!(backdrop as u64 * backdrop_h <= BACKDROP_MAX_PX);
+        assert!(backdrop > 0);
+    }
+
+    #[test]
+    fn ordinary_pages_are_drawn_whole_as_before() {
+        assert!(!tiling(1200, 1553, 0));
+        assert!(!tiling(2400, 3106, 0));
+        assert!(tiling(3200, 4141, 0));
+        assert_eq!(backdrop_width(2400, 612.0, 792.0), BACKDROP_PX);
+    }
+
+    #[test]
+    fn width_within_keeps_to_the_pixel_budget() {
+        let w = width_within(10_000, 612.0, 792.0, MAX_PIECE_PX);
+        let h = (w as f64 * 792.0 / 612.0) as u64;
+        assert!(w as u64 * h <= MAX_PIECE_PX);
+        assert_eq!(width_within(800, 612.0, 792.0, MAX_PIECE_PX), 800);
     }
 }

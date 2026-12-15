@@ -455,6 +455,60 @@ pub fn save(dir: &Path, nb: &Notebook) -> std::io::Result<()> {
     fsutil::write_atomic(&path_of(dir, &nb.stem), nb.to_file().as_bytes())
 }
 
+/// The notebook file's text as it is now; `None` when there is no such file.
+pub fn read_text(dir: &Path, stem: &str) -> std::io::Result<Option<String>> {
+    match std::fs::read_to_string(path_of(dir, stem)) {
+        Ok(t) => Ok(Some(t)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
+/// Keep `text`, a version of notebook `stem` written somewhere else, as a notebook of its own
+/// beside it, titled "<title> (other computer)". Returns the new notebook.
+pub fn keep_as_copy(dir: &Path, stem: &str, text: &str) -> std::io::Result<Notebook> {
+    let new_stem = (1..)
+        .map(|n| match n {
+            1 => format!("{stem}-other-computer"),
+            n => format!("{stem}-other-computer-{n}"),
+        })
+        .find(|s| !path_of(dir, s).exists())
+        .expect("an unused name");
+    let mut nb = Notebook::parse(&new_stem, text);
+    nb.title = format!("{} (other computer)", nb.title);
+    save(dir, &nb)?;
+    Ok(nb)
+}
+
+/// What the editor does when it saves, given the file as it read or last wrote it (`base`), the
+/// editor's own text at that moment (`shown`), the editor's text now (`mine`) and the file now
+/// (`disk`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SaveAction {
+    /// Nothing changed here, and the file is as it was (or was removed elsewhere: leave it).
+    Nothing,
+    /// Changed here only: write it.
+    Write,
+    /// Changed elsewhere only: show the file's version.
+    Reload,
+    /// Both sides made the same change: nothing to write.
+    Adopt,
+    /// Changed here and elsewhere: keep the other version as its own notebook, then write.
+    KeepBoth,
+}
+
+pub fn save_action(base: &str, shown: &str, mine: &str, disk: Option<&str>) -> SaveAction {
+    let changed_here = mine != shown;
+    let changed_there = disk != Some(base);
+    match (changed_here, changed_there, disk) {
+        (false, false, _) | (false, true, None) => SaveAction::Nothing,
+        (false, true, Some(_)) => SaveAction::Reload,
+        (true, false, _) | (true, true, None) => SaveAction::Write,
+        (true, true, Some(d)) if d == mine => SaveAction::Adopt,
+        (true, true, Some(_)) => SaveAction::KeepBoth,
+    }
+}
+
 pub fn delete(dir: &Path, stem: &str) {
     let _ = std::fs::remove_file(path_of(dir, stem));
 }
@@ -504,7 +558,9 @@ pub fn move_shelf(dir: &Path, from: &str, to: Option<&str>) {
         };
         if nb.shelf.as_deref() == Some(from) {
             nb.shelf = to.map(str::to_string);
-            let _ = save(dir, &nb);
+            if let Err(e) = save(dir, &nb) {
+                fsutil::report_save_problem(&format!("the notebook “{}”", nb.title), &e);
+            }
         }
     }
 }
@@ -1255,6 +1311,10 @@ mod tests {
     #[test]
     fn the_stored_file_and_the_typst_export_both_compile_with_citations() {
         let Some(typst) = on_path("typst") else {
+            assert!(
+                std::env::var_os("PEREPLYOT_REQUIRE_TYPST").is_none(),
+                "PEREPLYOT_REQUIRE_TYPST is set but typst isn't on PATH"
+            );
             eprintln!("no typst on PATH; skipping");
             return;
         };
@@ -1303,6 +1363,46 @@ mod tests {
                 String::from_utf8_lossy(&out.stderr)
             );
         }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn saving_never_writes_over_a_change_made_elsewhere() {
+        use SaveAction::*;
+        let (base, shown) = ("file v1", "view v1");
+        assert_eq!(
+            save_action(base, shown, "view v1", Some("file v1")),
+            Nothing
+        );
+        assert_eq!(save_action(base, shown, "view v2", Some("file v1")), Write);
+        assert_eq!(save_action(base, shown, "view v1", Some("file v2")), Reload);
+        assert_eq!(save_action(base, shown, "view v1", None), Nothing);
+        assert_eq!(save_action(base, shown, "view v2", None), Write);
+        assert_eq!(save_action(base, shown, "same", Some("same")), Adopt);
+        assert_eq!(
+            save_action(base, shown, "view v2", Some("file v2")),
+            KeepBoth
+        );
+    }
+
+    #[test]
+    fn the_other_version_is_kept_as_a_notebook_of_its_own() {
+        let dir = std::env::temp_dir().join(format!("pereplyot-nb-copy-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut theirs = Notebook::new("essay", "Essay", Some("Course".into()));
+        theirs
+            .blocks
+            .push(Block::Text("From the desktop.\n".into()));
+        let first = keep_as_copy(&dir, "essay", &theirs.to_file()).unwrap();
+        let second = keep_as_copy(&dir, "essay", &theirs.to_file()).unwrap();
+        assert_eq!(first.stem, "essay-other-computer");
+        assert_eq!(second.stem, "essay-other-computer-2");
+        let loaded = load(&dir, &first.stem).unwrap();
+        assert_eq!(loaded.title, "Essay (other computer)");
+        assert_eq!(loaded.shelf.as_deref(), Some("Course"));
+        assert!(loaded.body().contains("From the desktop."));
+        assert_eq!(read_text(&dir, "missing").unwrap(), None);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

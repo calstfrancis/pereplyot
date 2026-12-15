@@ -100,6 +100,29 @@ fn merge_json_files(original: &Path, conflict: &Path) -> Option<()> {
     .ok()
 }
 
+/// The Library: every document and shelf either computer has. Nothing is dropped, so a document
+/// removed on one computer while the other still had it comes back; that is the safe way round.
+fn merge_library_files(original: &Path, conflict: &Path) -> Option<()> {
+    let mut mine = crate::library::Library::read(original)?;
+    let theirs = crate::library::Library::read(conflict)?;
+    mine.union(&theirs);
+    let json = serde_json::to_string_pretty(&mine).ok()?;
+    fond_read_gtk::fsutil::write_atomic(original, json.as_bytes()).ok()
+}
+
+/// A notebook written on both computers: keep the other computer's version as a notebook of its
+/// own beside this one, named so it's easy to find, rather than out of sight.
+fn keep_notebook_copy(original: &Path, conflict: &Path) -> Option<()> {
+    let theirs = fs::read_to_string(conflict).ok()?;
+    if fs::read_to_string(original).ok()? == theirs {
+        return Some(());
+    }
+    let stem = original.file_stem()?.to_string_lossy().into_owned();
+    fond_read_gtk::notebook::keep_as_copy(original.parent()?, &stem, &theirs)
+        .ok()
+        .map(|_| ())
+}
+
 /// Merges every conflict copy under `root`. Blocking.
 pub fn resolve_conflicts(root: &Path) -> Report {
     let mut files = Vec::new();
@@ -126,8 +149,19 @@ pub fn resolve_conflicts(root: &Path) -> Report {
             .and_then(|p| p.file_name())
             .is_some_and(|n| n == "annotations");
         let is_json = conflict.extension().is_some_and(|e| e == "json");
+        let is_library = original.parent() == Some(root)
+            && original.file_name().is_some_and(|n| n == "library.json");
+        let is_notebook = conflict.extension().is_some_and(|e| e == "typ")
+            && conflict
+                .parent()
+                .and_then(|p| p.file_name())
+                .is_some_and(|n| n == "notebooks");
         let done = if in_annotations && is_json {
             merge_sidecar_files(&original, &conflict).map(|()| report.merged += 1)
+        } else if is_library {
+            merge_library_files(&original, &conflict).map(|()| report.merged += 1)
+        } else if is_notebook {
+            keep_notebook_copy(&original, &conflict).map(|()| report.settled += 1)
         } else if is_json {
             merge_json_files(&original, &conflict).map(|()| report.settled += 1)
         } else {
@@ -387,25 +421,85 @@ mod tests {
         let _ = fs::remove_dir_all(&src);
         let _ = fs::remove_dir_all(&dst);
     }
+    fn library(entries: &[&str], shelves: &[&str]) -> String {
+        let entries: Vec<serde_json::Value> = entries
+            .iter()
+            .map(|h| {
+                serde_json::json!({
+                    "hash": h, "path": format!("/{h}.pdf"), "title": h, "kind": "Pdf",
+                    "added_at": "2026-01-01T00:00:00Z"
+                })
+            })
+            .collect();
+        serde_json::json!({ "shelves": shelves, "entries": entries }).to_string()
+    }
+
     #[test]
-    fn joining_keeps_the_newer_library_from_the_other_computer() {
-        let (src, dst) = (scratch("old-src"), scratch("old-dst"));
-        fs::create_dir_all(&src).unwrap();
-        fs::create_dir_all(&dst).unwrap();
-        fs::write(src.join("library.json"), r#"{"who":"joining"}"#).unwrap();
-        let an_hour_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
-        fs::File::options()
-            .write(true)
-            .open(src.join("library.json"))
-            .unwrap()
-            .set_modified(an_hour_ago)
-            .unwrap();
-        fs::write(dst.join("library.json"), r#"{"who":"other"}"#).unwrap();
+    fn joining_keeps_both_computers_library() {
+        let (src, dst) = (scratch("lib-src"), scratch("lib-dst"));
+        fs::write(
+            src.join("library.json"),
+            library(&["a", "joining"], &["Mine"]),
+        )
+        .unwrap();
+        fs::write(
+            dst.join("library.json"),
+            library(&["a", "other"], &["Theirs"]),
+        )
+        .unwrap();
         copy_into(&src, &dst, "20260101-101010").unwrap();
-        resolve_conflicts(&dst);
-        let kept = fs::read_to_string(dst.join("library.json")).unwrap();
-        assert!(kept.contains("other"), "{kept}");
+        let report = resolve_conflicts(&dst);
+        assert_eq!(report.merged, 1);
+        let kept = crate::library::Library::read(&dst.join("library.json")).unwrap();
+        for hash in ["a", "joining", "other"] {
+            assert!(kept.contains(hash), "{hash} is missing");
+        }
+        assert_eq!(kept.entries().len(), 3);
+        assert_eq!(kept.shelves().len(), 2);
         let _ = fs::remove_dir_all(&src);
         let _ = fs::remove_dir_all(&dst);
+    }
+
+    #[test]
+    fn a_notebook_written_on_both_computers_keeps_both_versions() {
+        use fond_read_gtk::notebook::{list, load, Notebook};
+        let root = scratch("notebooks");
+        let dir = root.join("notebooks");
+        fs::create_dir_all(&dir).unwrap();
+        let write = |name: &str, text: &str| {
+            let mut nb = Notebook::new("essay", "Essay", None);
+            nb.blocks
+                .push(fond_read_gtk::notebook::Block::Text(text.into()));
+            fs::write(dir.join(name), nb.to_file()).unwrap();
+        };
+        write("essay.typ", "Written here.\n");
+        write(
+            "essay.sync-conflict-20260101-101010-ABC.typ",
+            "Written there.\n",
+        );
+        resolve_conflicts(&root);
+        let titles: Vec<String> = list(&dir).into_iter().map(|s| s.title).collect();
+        assert_eq!(titles.len(), 2, "{titles:?}");
+        assert!(titles.contains(&"Essay (other computer)".to_string()));
+        assert!(load(&dir, "essay")
+            .unwrap()
+            .body()
+            .contains("Written here."));
+        let theirs = load(&dir, "essay-other-computer").unwrap();
+        assert!(theirs.body().contains("Written there."));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn the_same_notebook_on_both_computers_is_not_copied() {
+        let root = scratch("same-notebook");
+        let dir = root.join("notebooks");
+        fs::create_dir_all(&dir).unwrap();
+        let nb = fond_read_gtk::notebook::Notebook::new("essay", "Essay", None).to_file();
+        fs::write(dir.join("essay.typ"), &nb).unwrap();
+        fs::write(dir.join("essay (conflicted copy 2026-02-02).typ"), &nb).unwrap();
+        resolve_conflicts(&root);
+        assert_eq!(fond_read_gtk::notebook::list(&dir).len(), 1);
+        let _ = fs::remove_dir_all(&root);
     }
 }

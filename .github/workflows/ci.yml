@@ -36,11 +36,18 @@ jobs:
             | xargs -r sudo rm -f
           sudo apt-get update
           sudo apt-get install -y libgtk-4-dev libadwaita-1-dev libwebkitgtk-6.0-dev
+      - name: Install Typst
+        # The export tests compile real Typst output; without typst on PATH they skip, so CI
+        # installs it and PEREPLYOT_REQUIRE_TYPST turns a missing typst into a failure.
+        # rust-cache keeps ~/.cargo/bin, so this builds once.
+        run: command -v typst || cargo install --locked typst-cli --version 0.15.1
       - name: Format check
         run: cargo fmt --all -- --check
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Test
+        env:
+          PEREPLYOT_REQUIRE_TYPST: "1"
         run: cargo test --workspace
 
   smoke:

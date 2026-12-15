@@ -108,6 +108,10 @@ fn on_path(name: &str) -> Option<std::path::PathBuf> {
 #[test]
 fn the_typst_table_compiles() {
     let Some(typst) = on_path("typst") else {
+        assert!(
+            std::env::var_os("PEREPLYOT_REQUIRE_TYPST").is_none(),
+            "PEREPLYOT_REQUIRE_TYPST is set but typst isn't on PATH"
+        );
         eprintln!("no typst on PATH; skipping");
         return;
     };

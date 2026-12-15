@@ -215,6 +215,10 @@ mod tests {
     #[test]
     fn the_annotated_bibliography_compiles() {
         let Some(typst) = on_path("typst") else {
+            assert!(
+                std::env::var_os("PEREPLYOT_REQUIRE_TYPST").is_none(),
+                "PEREPLYOT_REQUIRE_TYPST is set but typst isn't on PATH"
+            );
             eprintln!("no typst on PATH; skipping");
             return;
         };

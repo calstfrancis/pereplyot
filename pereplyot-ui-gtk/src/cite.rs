@@ -164,6 +164,10 @@ mod tests {
                 .map(|d| d.join("typst"))
                 .find(|f| f.is_file())
         }) else {
+            assert!(
+                std::env::var_os("PEREPLYOT_REQUIRE_TYPST").is_none(),
+                "PEREPLYOT_REQUIRE_TYPST is set but typst isn't on PATH"
+            );
             eprintln!("no typst on PATH; skipping");
             return;
         };

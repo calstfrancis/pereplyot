@@ -203,13 +203,16 @@ pub(super) fn paint_page(
     let size = logical_page_size(&r, page);
     let unrotated_w = (READER_BASE_WIDTH * r.zoom).max(1.0) as u32;
     let device_w = unrotated_w * scale;
-    let tiled = tiles::tiling(device_w, r.rotation);
+    let (page_w, page_h) = r.layout_size(page);
+    let device_h = (device_w as f64 * page_h as f64 / (page_w as f64).max(1.0)).round() as u32;
+    let tiled = tiles::tiling(device_w, device_h, r.rotation);
     let key = RenderKey {
         page,
         width: if tiled {
-            tiles::BACKDROP_PX.min(device_w)
+            tiles::backdrop_width(device_w, page_w, page_h)
         } else {
-            device_w
+            // A turned page isn't tiled; past the budget it is drawn softer, not frozen on.
+            tiles::width_within(device_w, page_w, page_h, tiles::MAX_PIECE_PX)
         },
         rotation: r.rotation,
         tone: r.tone,

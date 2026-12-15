@@ -112,7 +112,7 @@ impl Typography {
 
     pub fn save(&self) {
         if let Ok(json) = serde_json::to_string_pretty(self) {
-            let _ = crate::fsutil::write_atomic(&path(), json.as_bytes());
+            crate::fsutil::save_reporting(&path(), json.as_bytes(), "your reading settings");
         }
     }
 

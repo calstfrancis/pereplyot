@@ -188,9 +188,21 @@ pub fn read<R>(f: impl FnOnce(&Connections) -> R) -> R {
 pub fn edit(f: impl FnOnce(&mut Connections)) {
     STORE.with(|s| {
         let mut s = s.borrow_mut();
-        let c = s.get_or_insert_with(|| load_from(&path()));
+        // Start from the file, not this process's copy, so a change made on another computer
+        // (a shared data folder) or in another window isn't saved over.
+        let on_disk =
+            match fsutil::load_checked(&path(), |t| serde_json::from_str::<Connections>(t).ok()) {
+                Loaded::Ok(c) => Some(c),
+                _ => None,
+            };
+        let c = match on_disk {
+            Some(c) => s.insert(c),
+            None => s.get_or_insert_with(|| load_from(&path())),
+        };
         f(c);
-        let _ = save_to(&path(), c);
+        if let Err(e) = save_to(&path(), c) {
+            crate::fsutil::report_save_problem("the connections between your notes", &e);
+        }
     });
     notify();
 }

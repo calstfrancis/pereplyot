@@ -30,7 +30,7 @@ pub fn load(hash: &str) -> Option<Record> {
 
 pub fn save(hash: &str, record: &Record) {
     if let Ok(json) = serde_json::to_string_pretty(record) {
-        let _ = fsutil::write_atomic(&path_of(hash), json.as_bytes());
+        fsutil::save_reporting(&path_of(hash), json.as_bytes(), "the citation details");
     }
 }
 

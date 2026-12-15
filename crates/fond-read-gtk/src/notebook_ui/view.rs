@@ -7,6 +7,9 @@ use crate::notebook::{self, Block, Notebook};
 
 const OBJECT: char = '\u{FFFC}';
 const SAVE_DELAY_MS: u64 = 600;
+/// How often an open notebook looks for a change made to its file elsewhere (another computer
+/// sharing the data folder).
+const OUTSIDE_CHECK_SECS: u32 = 3;
 
 pub(super) type ToastAction<'a> = (&'a str, Rc<dyn Fn()>);
 
@@ -21,6 +24,11 @@ pub(super) struct Card {
 struct State {
     nb: Option<Notebook>,
     cards: Vec<Card>,
+    /// The file as this view last read or wrote it.
+    base: String,
+    /// The view's own text (`Notebook::to_file`) at that moment, so a change made here shows as a
+    /// difference from it.
+    shown: String,
 }
 
 /// The editor: a text view for the Typst you write, with a card in it for every quote.
@@ -166,6 +174,18 @@ impl NotebookView {
     }
 
     fn wire(self: &Rc<Self>) {
+        {
+            let me = self.me.clone();
+            glib::timeout_add_seconds_local(OUTSIDE_CHECK_SECS, move || {
+                let Some(me) = me.upgrade() else {
+                    return glib::ControlFlow::Break;
+                };
+                if me.root.is_mapped() {
+                    me.check_outside();
+                }
+                glib::ControlFlow::Continue
+            });
+        }
         let buffer = self.text.buffer();
         {
             let me = self.me.clone();
@@ -287,13 +307,23 @@ impl NotebookView {
 
     pub fn open(self: &Rc<Self>, stem: &str) -> bool {
         self.flush();
-        let Some(nb) = notebook::load(&self.dir, stem) else {
+        let Ok(Some(text)) = notebook::read_text(&self.dir, stem) else {
             return false;
         };
         let _ = std::fs::create_dir_all(&self.dir);
         let _ = crate::fsutil::write_atomic(&last_path(&self.dir), stem.as_bytes());
-        self.populate(nb);
+        self.show_file(stem, text);
         true
+    }
+
+    /// Show `text`, the file of notebook `stem` as it is now, and remember it as what this view
+    /// last read.
+    fn show_file(self: &Rc<Self>, stem: &str, text: String) {
+        self.populate(Notebook::parse(stem, &text));
+        let shown = self.snapshot().map(|nb| nb.to_file()).unwrap_or_default();
+        let mut st = self.state.borrow_mut();
+        st.base = text;
+        st.shown = shown;
     }
 
     fn clear_cards(&self) {
@@ -506,16 +536,101 @@ impl NotebookView {
         *self.timer.borrow_mut() = Some(id);
     }
 
+    /// Write the notebook if it changed here. A change made to the file elsewhere is never
+    /// written over: with no change here it is shown, and with changes on both sides the other
+    /// version is kept as a notebook of its own.
     fn save_now(&self) {
         if self.loading.get() {
             return;
         }
         let Some(nb) = self.snapshot() else { return };
-        if notebook::save(&self.dir, &nb).is_ok() {
-            self.state.borrow_mut().nb = Some(nb);
-        } else {
-            self.toast("Couldn't save the notebook", None);
+        let stem = nb.stem.clone();
+        let mine = nb.to_file();
+        let disk = match notebook::read_text(&self.dir, &stem) {
+            Ok(d) => d,
+            Err(e) => {
+                self.toast(
+                    &crate::fsutil::save_problem_message("the notebook", &e),
+                    None,
+                );
+                return;
+            }
+        };
+        let action = {
+            let st = self.state.borrow();
+            notebook::save_action(&st.base, &st.shown, &mine, disk.as_deref())
+        };
+        match action {
+            notebook::SaveAction::Nothing => {}
+            notebook::SaveAction::Reload => {
+                if let (Some(me), Some(text)) = (self.me.upgrade(), disk) {
+                    let cursor = self.text.buffer().cursor_position();
+                    me.show_file(&stem, text);
+                    let buffer = self.text.buffer();
+                    buffer.place_cursor(&buffer.iter_at_offset(cursor.min(buffer.char_count())));
+                    self.toast("Updated with changes made on another computer", None);
+                }
+            }
+            notebook::SaveAction::Adopt => self.saved(nb, mine),
+            notebook::SaveAction::Write | notebook::SaveAction::KeepBoth => {
+                let mut kept = None;
+                if action == notebook::SaveAction::KeepBoth {
+                    match notebook::keep_as_copy(&self.dir, &stem, disk.as_deref().unwrap_or("")) {
+                        Ok(copy) => kept = Some(copy.title),
+                        Err(e) => {
+                            self.toast(
+                                &crate::fsutil::save_problem_message(
+                                    "the other computer's version of this notebook",
+                                    &e,
+                                ),
+                                None,
+                            );
+                            return;
+                        }
+                    }
+                }
+                match notebook::save(&self.dir, &nb) {
+                    Ok(()) => {
+                        self.saved(nb, mine);
+                        if let Some(title) = kept {
+                            self.toast(
+                                &format!(
+                                    "This notebook was also changed on another computer. That version is kept as “{title}”."
+                                ),
+                                None,
+                            );
+                        }
+                    }
+                    Err(e) => self.toast(
+                        &crate::fsutil::save_problem_message("the notebook", &e),
+                        None,
+                    ),
+                }
+            }
         }
+    }
+
+    fn saved(&self, nb: Notebook, text: String) {
+        let mut st = self.state.borrow_mut();
+        st.nb = Some(nb);
+        st.base = text.clone();
+        st.shown = text;
+    }
+
+    /// Show a change made to the open notebook's file elsewhere. Cheap when there is none: one
+    /// read of the file. Waits while a save is due, which then settles it.
+    fn check_outside(&self) {
+        if self.loading.get() || self.timer.borrow().is_some() {
+            return;
+        }
+        let Some(stem) = self.stem() else { return };
+        let Ok(disk) = notebook::read_text(&self.dir, &stem) else {
+            return;
+        };
+        if disk.as_deref() == Some(self.state.borrow().base.as_str()) {
+            return;
+        }
+        self.save_now();
     }
 
     /// Write out anything not yet saved.
@@ -536,7 +651,12 @@ impl NotebookView {
             self.clear_cards();
             self.text.buffer().set_text("");
             self.loading.set(false);
-            self.state.borrow_mut().nb = None;
+            {
+                let mut st = self.state.borrow_mut();
+                st.nb = None;
+                st.base.clear();
+                st.shown.clear();
+            }
             self.title_button.set_label("Notebook");
             self.subtitle.set_text("");
         }
@@ -545,8 +665,8 @@ impl NotebookView {
     /// Read the open notebook's file again (its shelf was changed behind this view's back).
     pub(super) fn reload(self: &Rc<Self>) {
         if let Some(stem) = self.stem() {
-            if let Some(nb) = notebook::load(&self.dir, &stem) {
-                self.populate(nb);
+            if let Ok(Some(text)) = notebook::read_text(&self.dir, &stem) {
+                self.show_file(&stem, text);
             }
         }
     }

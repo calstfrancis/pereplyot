@@ -337,13 +337,39 @@ pub fn build(app: &adw::Application, config: Config) -> Rc<Widgets> {
     rebuild_library(&widgets);
     crate::ui::backups::start_automatic(&widgets);
     // Another device may have left conflicting copies of notes in a shared folder: merge them quietly.
-    glib::spawn_future_local(async {
-        let _ =
-            gio::spawn_blocking(
-                || crate::sync_folder::resolve_conflicts(&crate::paths::data_dir()),
-            )
+    {
+        let widgets = widgets.clone();
+        glib::spawn_future_local(async move {
+            let _ = gio::spawn_blocking(|| {
+                crate::sync_folder::resolve_conflicts(&crate::paths::data_dir())
+            })
             .await;
-    });
+            if widgets.library.borrow_mut().refresh() {
+                rebuild_library(&widgets);
+            }
+        });
+    }
+    // The Library file can change while the window is open: in a shared data folder, another
+    // computer saves it too. Show that when the window comes back to the front.
+    {
+        let weak = Rc::downgrade(&widgets);
+        widgets.window.connect_is_active_notify(move |w| {
+            let Some(widgets) = weak.upgrade() else {
+                return;
+            };
+            if w.is_active() && widgets.library.borrow_mut().refresh() {
+                rebuild_library(&widgets);
+            }
+        });
+    }
+    {
+        let weak = Rc::downgrade(&widgets);
+        fond_read_gtk::fsutil::set_save_problem_fallback(move |message| {
+            if let Some(widgets) = weak.upgrade() {
+                toast(&widgets, message);
+            }
+        });
+    }
 
     widgets
 }

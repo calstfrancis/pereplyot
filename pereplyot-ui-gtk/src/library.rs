@@ -4,7 +4,7 @@
 //! Pereplyot-private, so it stays resolved through the normal sandbox-relative data dir.
 //! Entries can be filed on named shelves.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
@@ -64,16 +64,25 @@ fn parse(text: &str) -> Option<Library> {
 
 impl Library {
     /// A library file other than this computer's own, such as a backup's.
-    pub fn read(path: &std::path::Path) -> Option<Library> {
+    pub fn read(path: &Path) -> Option<Library> {
         parse(&std::fs::read_to_string(path).ok()?)
     }
 
     /// Take in the documents and shelves of `other` that this library lacks, saving if any;
     /// returns how many documents were added.
     pub fn merge_from(&mut self, other: &Library) -> usize {
+        self.change(|l| {
+            let added = l.union(other);
+            (added, true)
+        })
+    }
+
+    /// Add what `other` has and this lacks: shelves by name, documents by hash. Nothing is
+    /// removed. Returns how many documents were added.
+    pub fn union(&mut self, other: &Library) -> usize {
         let mut added = 0;
         for shelf in &other.shelves {
-            if !self.shelves.iter().any(|s| s.eq_ignore_ascii_case(shelf)) {
+            if !self.shelf_exists(shelf) {
                 self.shelves.push(shelf.clone());
             }
         }
@@ -83,12 +92,15 @@ impl Library {
                 added += 1;
             }
         }
-        self.save();
         added
     }
 
     pub fn load() -> Library {
-        match fsutil::load_checked(&library_path(), parse) {
+        Self::load_from(&library_path())
+    }
+
+    fn load_from(path: &Path) -> Library {
+        match fsutil::load_checked(path, parse) {
             Loaded::Ok(l) => l,
             Loaded::Missing => Library::default(),
             Loaded::Corrupt {
@@ -98,9 +110,44 @@ impl Library {
         }
     }
 
-    pub fn save(&self) {
+    /// The library as the file holds it now. The file may have changed since this copy was read:
+    /// the data folder can be shared with another computer. When the file can't be read, this
+    /// copy is the best there is.
+    fn reread(&self, path: &Path) -> Library {
+        match fsutil::load_checked(path, parse) {
+            Loaded::Ok(l) => l,
+            _ => self.clone(),
+        }
+    }
+
+    /// Read the file again, so changes made elsewhere show. Whether anything differs.
+    pub fn refresh(&mut self) -> bool {
+        let fresh = self.reread(&library_path());
+        let differs = serde_json::to_string(&fresh).ok() != serde_json::to_string(self).ok();
+        *self = fresh;
+        differs
+    }
+
+    /// Apply one change to the library as the file holds it now, not to this copy, so a change
+    /// made on another computer since this copy was read isn't saved over. `f` says whether it
+    /// changed anything.
+    fn change<R>(&mut self, f: impl FnOnce(&mut Library) -> (R, bool)) -> R {
+        self.change_at(&library_path(), f)
+    }
+
+    fn change_at<R>(&mut self, path: &Path, f: impl FnOnce(&mut Library) -> (R, bool)) -> R {
+        let mut fresh = self.reread(path);
+        let (result, changed) = f(&mut fresh);
+        if changed {
+            fresh.save_to(path);
+        }
+        *self = fresh;
+        result
+    }
+
+    fn save_to(&self, path: &Path) {
         if let Ok(json) = serde_json::to_string_pretty(self) {
-            let _ = fsutil::write_atomic(&library_path(), json.as_bytes());
+            fsutil::save_reporting(path, json.as_bytes(), "the Library");
         }
     }
 
@@ -149,30 +196,52 @@ impl Library {
     /// No-op if `entry.hash` is already in the library — added-once semantics, not a
     /// most-recently-added reorder the way History's `touch` is.
     pub fn add(&mut self, entry: LibraryEntry) {
+        self.change(|l| ((), l.add_here(entry)))
+    }
+
+    fn add_here(&mut self, entry: LibraryEntry) -> bool {
         if self.contains(&entry.hash) {
-            return;
+            return false;
         }
         self.entries.push(entry);
-        self.save();
+        true
     }
 
     pub fn remove(&mut self, hash: &str) {
+        self.change(|l| ((), l.remove_here(hash)))
+    }
+
+    fn remove_here(&mut self, hash: &str) -> bool {
+        let before = self.entries.len();
         self.entries.retain(|e| e.hash != hash);
-        self.save();
+        self.entries.len() != before
     }
 
     /// Adds a shelf; false if the name is blank or already taken (case-insensitively).
     pub fn add_shelf(&mut self, name: &str) -> bool {
+        self.change(|l| {
+            let added = l.add_shelf_here(name);
+            (added, added)
+        })
+    }
+
+    fn add_shelf_here(&mut self, name: &str) -> bool {
         let name = name.trim();
         if name.is_empty() || self.shelf_exists(name) {
             return false;
         }
         self.shelves.push(name.to_string());
-        self.save();
         true
     }
 
     pub fn rename_shelf(&mut self, old: &str, new: &str) -> bool {
+        self.change(|l| {
+            let renamed = l.rename_shelf_here(old, new);
+            (renamed, renamed)
+        })
+    }
+
+    fn rename_shelf_here(&mut self, old: &str, new: &str) -> bool {
         let new = new.trim();
         if new.is_empty() || (!old.eq_ignore_ascii_case(new) && self.shelf_exists(new)) {
             return false;
@@ -188,27 +257,40 @@ impl Library {
         {
             e.shelf = Some(new.to_string());
         }
-        self.save();
         true
     }
 
     /// Deleting a shelf keeps its documents; they just become unshelved.
     pub fn delete_shelf(&mut self, name: &str) {
+        self.change(|l| ((), l.delete_shelf_here(name)))
+    }
+
+    fn delete_shelf_here(&mut self, name: &str) -> bool {
+        let before = self.shelves.len();
         self.shelves.retain(|s| s != name);
+        let mut changed = self.shelves.len() != before;
         for e in self
             .entries
             .iter_mut()
             .filter(|e| e.shelf.as_deref() == Some(name))
         {
             e.shelf = None;
+            changed = true;
         }
-        self.save();
+        changed
     }
 
     pub fn set_shelf(&mut self, hash: &str, shelf: Option<&str>) {
-        if let Some(e) = self.entries.iter_mut().find(|e| e.hash == hash) {
-            e.shelf = shelf.map(str::to_string);
-            self.save();
+        self.change(|l| ((), l.set_shelf_here(hash, shelf)))
+    }
+
+    fn set_shelf_here(&mut self, hash: &str, shelf: Option<&str>) -> bool {
+        match self.entries.iter_mut().find(|e| e.hash == hash) {
+            Some(e) if e.shelf.as_deref() != shelf => {
+                e.shelf = shelf.map(str::to_string);
+                true
+            }
+            _ => false,
         }
     }
 
@@ -262,9 +344,9 @@ mod tests {
         assert!(l.shelves.is_empty());
         l.shelves.push("Old".into());
         l.entries[0].shelf = Some("Old".into());
-        assert!(l.rename_shelf("Old", "New"));
+        assert!(l.rename_shelf_here("Old", "New"));
         assert_eq!(l.entries[0].shelf.as_deref(), Some("New"));
-        l.delete_shelf("New");
+        l.delete_shelf_here("New");
         assert!(l.shelves.is_empty());
         assert_eq!(l.entries.len(), 2);
         assert!(l.entries[0].shelf.is_none());
@@ -274,7 +356,80 @@ mod tests {
     fn duplicate_shelf_names_are_refused() {
         let mut l = lib();
         l.shelves.push("Course".into());
-        assert!(!l.add_shelf("course"));
-        assert!(!l.add_shelf("  "));
+        assert!(!l.add_shelf_here("course"));
+        assert!(!l.add_shelf_here("  "));
+    }
+
+    fn scratch(name: &str) -> PathBuf {
+        let d =
+            std::env::temp_dir().join(format!("pereplyot-library-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d.join("library.json")
+    }
+
+    #[test]
+    fn a_change_keeps_what_another_computer_added_meanwhile() {
+        let path = scratch("other-computer");
+        let mut here = lib();
+        here.save_to(&path);
+        // The other computer adds a document and a shelf; the synced file now has them.
+        let mut there = Library::load_from(&path);
+        there.add_shelf_here("Seminar");
+        there.add_here(entry("c", "From the other computer"));
+        there.save_to(&path);
+        // This computer, still holding its old copy, files a document on a shelf of its own.
+        here.change_at(&path, |l| {
+            l.add_shelf_here("Course");
+            ((), l.set_shelf_here("a", Some("Course")))
+        });
+        let saved = Library::load_from(&path);
+        assert!(saved.contains("c"));
+        assert!(saved.shelf_exists("Seminar"));
+        assert_eq!(saved.shelf_of("a").as_deref(), Some("Course"));
+        assert!(here.contains("c"), "the copy on screen catches up too");
+    }
+
+    #[test]
+    fn removing_here_removes_only_that_document() {
+        let path = scratch("remove");
+        lib().save_to(&path);
+        let mut there = Library::load_from(&path);
+        there.add_here(entry("c", "New"));
+        there.save_to(&path);
+        let mut here = lib();
+        here.change_at(&path, |l| ((), l.remove_here("a")));
+        let saved = Library::load_from(&path);
+        assert!(!saved.contains("a"));
+        assert!(saved.contains("b") && saved.contains("c"));
+    }
+
+    #[test]
+    fn nothing_is_written_when_nothing_changed() {
+        let path = scratch("unchanged");
+        let mut here = lib();
+        here.change_at(&path, |l| ((), l.add_here(entry("a", "Zebra again"))));
+        assert!(!path.exists());
+    }
+
+    #[test]
+    fn an_unreadable_file_leaves_this_copy_to_work_from() {
+        let path = scratch("unreadable");
+        std::fs::create_dir(&path).unwrap();
+        let here = lib();
+        assert_eq!(here.reread(&path).entries.len(), 2);
+    }
+
+    #[test]
+    fn union_adds_and_never_removes() {
+        let mut a = lib();
+        let mut b = Library::default();
+        b.shelves.push("course".into());
+        b.entries.push(entry("b", "apple"));
+        b.entries.push(entry("z", "New"));
+        a.shelves.push("Course".into());
+        assert_eq!(a.union(&b), 1);
+        assert_eq!(a.entries.len(), 3);
+        assert_eq!(a.shelves, vec!["Course".to_string()]);
     }
 }

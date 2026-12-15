@@ -44,7 +44,7 @@ pub fn record(path: &Path, hash: &str) {
     versions.insert(0, hash.to_string());
     versions.truncate(KEEP_PER_PATH);
     if let Ok(json) = serde_json::to_string(&map) {
-        let _ = fsutil::write_atomic(&index_path(), json.as_bytes());
+        fsutil::save_reporting(&index_path(), json.as_bytes(), "where your documents are");
     }
 }
 
