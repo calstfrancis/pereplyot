@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.31.2] "Kept Pages" — 2026-12-15 — Changes from your other computer kept, and failed saves said out loud
+
+### Fixed
+
+- **The Library keeps what another computer added.** Each change reads `library.json` again before saving and adds or removes only what you changed here; a Library conflict copy left by a sync client is merged instead of set aside, and the Library refreshes when the window comes to the front.
+- **A notebook is never written over by an older copy.** A notebook that changed on another computer while it was open here reloads, keeping your place; when both computers changed it, the other version is kept as a notebook of its own, named "(other computer)". Notebook conflict copies from a sync client are kept the same way.
+- **Failed saves say so.** Settings, reading position, bookmarks, the History list, citation details, the review schedule, the synthesis matrix, vault notes and notebook shelves now show what couldn't be saved and why (no space, no permission, read-only), instead of failing silently.
+- **Very tall pages no longer freeze the window.** Pages are drawn in pieces when they are tall as well as wide, with a small backdrop, so a long scroll or poster takes tens of milliseconds to draw instead of over a second and a few megabytes instead of hundreds. Text recognition lowers its resolution for such pages.
+- Connections re-read their file before each change, so one made on another computer isn't lost.
+- CI installs Typst and fails if the Typst tests can't run, instead of skipping them.
+
 ## [0.31.1] "Mended Joint" — 2026-12-12 — Faster with scans, and notes that stay safe
 
 ### Fixed

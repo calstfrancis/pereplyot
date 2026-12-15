@@ -59,6 +59,13 @@
 
   <!-- Release entries are added at actual release time, never for dev builds. -->
   <releases>
+    <release version="0.31.2" date="2026-12-15">
+      <description>
+        <p>0.31.2 "Kept Pages" — changes made on another computer are kept: the Library adds what the other
+        computer added, and a notebook changed on both keeps both versions. Saves that fail now say what
+        couldn't be saved and why, and very tall pages no longer freeze the window.</p>
+      </description>
+    </release>
     <release version="0.31.1" date="2026-12-12">
       <description>
         <p>0.31.1 "Mended Joint" — opening a scanned book no longer slows the computer down, and opening from Kartoteka

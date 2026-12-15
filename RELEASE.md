@@ -1,4 +1,4 @@
-# Pereplyot v0.31.1 "Mended Joint"
+# Pereplyot v0.31.2 "Kept Pages"
 
 Install via Flatpak:
 
@@ -18,13 +18,11 @@ flatpak update io.github.calstfrancis.Pereplyot
 
 ### What's new
 
-Fixes from a review of the whole app.
+**Changes from your other computer are kept.** The Library adds what another computer added instead of saving over it, and a notebook changed on both computers keeps both versions. A notebook changed elsewhere while it's open here reloads, keeping your place.
 
-**Scans no longer slow things down.** Reading a scanned book's text in the background used every core when Tesseract came from your system; it now uses one, at low priority. Books opened from Kartoteka or Sputnik read the file once instead of twice, and the Notes tab searches without pausing the window.
+**Failed saves say so.** When settings, your reading position, bookmarks or other data can't be saved, Pereplyot now tells you what and why instead of failing quietly.
 
-**Notes kept safe.** A notes file recovered from its backup copy is now kept, a file that can't be read for a moment is left where it is, joining a sync folder keeps the other computer's newer files, and restore brings back everything that was backed up.
-
-**Fixes.** Whole-book EPUB search no longer crashes on letters such as İ or ẞ, and "Start fresh" on a changed file opens the reader instead of asking again.
+**Tall pages draw quickly.** Very tall pages, such as long scrolls or posters, are drawn in pieces and no longer freeze the window.
 
 ### Full changelog
 

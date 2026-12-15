@@ -10,7 +10,7 @@ use crate::ui::Widgets;
 use std::rc::Rc;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-pub(crate) const RELEASE_NAME: &str = "Mended Joint";
+pub(crate) const RELEASE_NAME: &str = "Kept Pages";
 
 /// Show the window if this version has not been seen: the welcome the first time ever, What's
 /// New after an update. Called when the launcher is actually shown.
@@ -117,20 +117,16 @@ pub fn show(parent: &impl IsA<gtk4::Window>, first_run: bool) {
 /// Updated at release time, with `RELEASE_NAME`.
 pub(crate) const NEW: &[(&str, &str)] = &[
     (
-        "Scans no longer slow things down",
-        "Reading a scanned book's text in the background now uses one core at low priority, so the rest of the computer, and Pereplyot, stay quick.",
+        "Changes from your other computer are kept",
+        "The Library adds what another computer added instead of saving over it, and a notebook changed on both computers keeps both versions.",
     ),
     (
-        "Quicker to open",
-        "Books opened from Kartoteka or Sputnik read the file once, and the Notes tab searches without pausing the window.",
+        "Failed saves say so",
+        "If settings, your reading position or other data can't be saved, Pereplyot tells you what and why.",
     ),
     (
-        "Notes kept safe",
-        "A notes file restored from its backup copy is kept, one that can't be read for a moment is left alone, and joining a sync folder keeps the other computer's newer files.",
-    ),
-    (
-        "Fixes",
-        "Whole-book EPUB search no longer crashes on some letters, and “Start fresh” on a changed file opens the reader.",
+        "Tall pages draw quickly",
+        "Very tall pages, such as long scrolls or posters, are drawn in pieces and no longer freeze the window.",
     ),
 ];
 
