@@ -127,6 +127,8 @@ pub fn show_epub_reader(
     if crate::present_existing(hash) {
         return;
     }
+    crate::perf::watch_main_loop();
+    crate::perf::mark("show_epub_reader start");
 
     // An unpacked book opens at once; one that has to be unpacked first is unpacked on a worker
     // thread, so a big book does not freeze the window while it is.
@@ -156,11 +158,14 @@ pub fn show_epub_reader(
     glib::spawn_future_local(async move {
         let prepared = {
             let (blob, hash) = (blob.clone(), hash.clone());
-            gio::spawn_blocking(move || open_book::prepare_book(&blob, &hash)).await
+            crate::background::on_own_thread("epub-unpack", move || {
+                open_book::prepare_book(&blob, &hash)
+            })
+            .await
         };
         open_book::end_opening(&hash);
         match prepared {
-            Ok(Ok((book, cache_dir))) => show_epub_reader_prepared(
+            Some(Ok((book, cache_dir))) => show_epub_reader_prepared(
                 &host,
                 &window,
                 &hash,
@@ -170,8 +175,8 @@ pub fn show_epub_reader(
                 book,
                 cache_dir,
             ),
-            Ok(Err(e)) => open_book::show_open_error(&window, &e),
-            Err(_) => open_book::show_open_error(&window, "Unpacking the book failed"),
+            Some(Err(e)) => open_book::show_open_error(&window, &e),
+            None => open_book::show_open_error(&window, "Unpacking the book failed"),
         }
     });
 }

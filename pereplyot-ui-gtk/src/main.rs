@@ -389,6 +389,8 @@ fn main() -> glib::ExitCode {
     {
         let ensure_window = ensure_window.clone();
         app.connect_command_line(move |app, cmdline| {
+            fond_read_gtk::perf::mark("command line received");
+            fond_read_gtk::perf::watch_main_loop();
             let args = cmdline.arguments();
             // `args[0]` is the invoked binary's own path — GLib includes it, unlike
             // `std::env::args().skip(1)`'s usual convention, so it's stripped here rather
@@ -407,6 +409,7 @@ fn main() -> glib::ExitCode {
             };
 
             let widgets = ensure_window(app);
+            fond_read_gtk::perf::mark("launcher built");
 
             match parsed {
                 ParsedArgs::Launcher => {

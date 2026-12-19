@@ -20,6 +20,7 @@ pub(super) fn install_chapter_load(
         let pending_search = pending_search.clone();
         web_view.connect_load_changed(move |view, event| {
             if event == webkit6::LoadEvent::Finished {
+                crate::perf::mark("epub chapter loaded");
                 let runtime = paged::load_script(reader.borrow().paginated, view.width());
                 view.evaluate_javascript(&runtime, None, None, gio::Cancellable::NONE, |_| {});
                 let script = {

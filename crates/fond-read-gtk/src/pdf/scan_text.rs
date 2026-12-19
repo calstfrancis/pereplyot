@@ -166,6 +166,7 @@ fn worker(
     language: &str,
     cache_dir: &std::path::Path,
 ) {
+    crate::background::mark_thread_background();
     let Ok(pdfium) = crate::pdfium::get() else {
         return;
     };

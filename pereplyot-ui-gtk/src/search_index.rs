@@ -65,31 +65,37 @@ pub fn refresh(
             .iter()
             .map(|s| (s.hash.clone(), s.path.clone(), s.kind, s.title.clone()))
             .collect();
-        let todo: Vec<_> = index::missing(&dir, &wanted).into_iter().cloned().collect();
+        let todo: Vec<_> = {
+            let _span = fond_read_gtk::perf::span(|| "index: missing (GTK thread)".to_string());
+            index::missing(&dir, &wanted).into_iter().cloned().collect()
+        };
         let total = todo.len();
         for (i, (hash, path, kind, title)) in todo.into_iter().enumerate() {
             progress(i, total);
             let dir = dir.clone();
             let _ = gio::spawn_blocking(move || {
-                // Left out on failure, so a file that was briefly unreadable is tried again
-                // next time rather than recorded as having no text.
-                let Some((units, labels, chapters)) = index::extract(&path, kind) else {
-                    return;
-                };
-                let ocr_pages = match kind {
-                    DocKind::Pdf => fond_read_gtk::reflow::ocr::cached_pages(&path),
-                    DocKind::Epub => 0,
-                };
-                let entry = DocEntry {
-                    hash,
-                    title,
-                    path,
-                    kind,
-                    labels,
-                    chapters,
-                    ocr_pages,
-                };
-                let _ = index::store(&dir, entry, &units);
+                fond_read_gtk::background::as_background(|| {
+                    let _span = fond_read_gtk::perf::span(|| format!("index {}", path.display()));
+                    // Left out on failure, so a file that was briefly unreadable is tried again
+                    // next time rather than recorded as having no text.
+                    let Some((units, labels, chapters)) = index::extract(&path, kind) else {
+                        return;
+                    };
+                    let ocr_pages = match kind {
+                        DocKind::Pdf => fond_read_gtk::reflow::ocr::cached_pages(&path),
+                        DocKind::Epub => 0,
+                    };
+                    let entry = DocEntry {
+                        hash,
+                        title,
+                        path,
+                        kind,
+                        labels,
+                        chapters,
+                        ocr_pages,
+                    };
+                    let _ = index::store(&dir, entry, &units);
+                })
             })
             .await;
         }

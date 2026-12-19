@@ -20,6 +20,7 @@ use crate::thumbnail;
 use crate::ui::{menu, notebooks_page, notes_page, search_page, toast, Widgets};
 
 pub fn build(app: &adw::Application, config: Config) -> Rc<Widgets> {
+    let _span = fond_read_gtk::perf::span(|| "window build".to_string());
     let window = adw::ApplicationWindow::builder()
         .application(app)
         .title("Pereplyot")
@@ -811,6 +812,7 @@ pub fn open_path_with_host(
     path: PathBuf,
     options: LaunchOptions,
 ) -> Option<adw::Window> {
+    fond_read_gtk::perf::mark("open requested");
     if !path.is_file() {
         toast(widgets, "Not a file");
         return None;
@@ -848,7 +850,8 @@ pub fn open_path_with_host(
             let hashed = {
                 let path = path.clone();
                 let has_title = options.title.as_ref().is_some_and(|t| !t.trim().is_empty());
-                gio::spawn_blocking(move || {
+                fond_read_gtk::background::on_own_thread("pereplyot-open", move || {
+                    fond_read_gtk::perf::mark("hash job started");
                     let hash = crate::paths::hash_file(&path)?;
                     let similar = find_similar(&path, kind, &hash);
                     let title = (!has_title).then(|| {
@@ -860,15 +863,16 @@ pub fn open_path_with_host(
                 })
                 .await
             };
+            fond_read_gtk::perf::mark("hashed and titled");
             match hashed {
-                Ok(Ok((hash, similar, title))) => {
+                Some(Ok((hash, similar, title))) => {
                     let mut options = options;
                     options.similar = similar;
                     options.sniffed_title = title;
                     open_with_hash(&widgets, path, kind, hash, options);
                 }
-                Ok(Err(e)) => toast(&widgets, &format!("Couldn't read file: {e}")),
-                Err(_) => toast(&widgets, "Couldn't read file"),
+                Some(Err(e)) => toast(&widgets, &format!("Couldn't read file: {e}")),
+                None => toast(&widgets, "Couldn't read file"),
             }
         });
         return None;
@@ -991,7 +995,7 @@ fn offer_other_version(
         glib::spawn_future_local(async move {
             let carried = {
                 let (path, hash, old) = (path.clone(), hash.clone(), old.clone());
-                gio::spawn_blocking(move || match kind {
+                fond_read_gtk::background::on_own_thread("pereplyot-open", move || match kind {
                     DocKind::Pdf => reader_host::reattach_reanchored(&old, &hash, &path)
                         .map(|s| Some(s.describe())),
                     DocKind::Epub => reader_host::reattach_local(&old, &hash).map(|()| None),
@@ -999,17 +1003,17 @@ fn offer_other_version(
                 .await
             };
             match carried {
-                Ok(Ok(summary)) => {
+                Some(Ok(summary)) => {
                     reopen();
                     if let Some(summary) = summary {
                         toast(&widgets, &format!("Notes: {summary}"));
                     }
                 }
-                Ok(Err(e)) => {
+                Some(Err(e)) => {
                     toast(&widgets, &format!("Couldn't bring the notes over: {e}"));
                     reopen();
                 }
-                Err(_) => reopen(),
+                None => reopen(),
             }
         });
     });
@@ -1038,10 +1042,11 @@ pub fn open_cited(widgets: &Rc<Widgets>, hash: &str, locator: Option<&str>) {
         let start_page = match (kind, locator) {
             (DocKind::Pdf, Some(locator)) => {
                 let path = path.clone();
-                gio::spawn_blocking(move || page_for_label(&path, &locator))
-                    .await
-                    .ok()
-                    .flatten()
+                fond_read_gtk::background::on_own_thread("pereplyot-open", move || {
+                    page_for_label(&path, &locator)
+                })
+                .await
+                .flatten()
             }
             _ => None,
         };
@@ -1080,7 +1085,9 @@ fn record_identity(path: &std::path::Path, kind: DocKind, hash: &str) {
     let legacy_key = reader_host::citation_key_of(&hash);
     glib::spawn_future_local(async move {
         let _ = gio::spawn_blocking(move || {
-            crate::bib_store::record_document(&path, kind, &hash, legacy_key)
+            fond_read_gtk::background::as_background(|| {
+                crate::bib_store::record_document(&path, kind, &hash, legacy_key)
+            })
         })
         .await;
     });
@@ -1585,6 +1592,7 @@ fn rebuild_shelf_bar(widgets: &Rc<Widgets>) {
 }
 
 fn rebuild_library_cards(widgets: &Rc<Widgets>) {
+    let _span = fond_read_gtk::perf::span(|| "rebuild library cards".to_string());
     while let Some(child) = widgets.library_flow.first_child() {
         widgets.library_flow.remove(&child);
     }
@@ -1746,6 +1754,27 @@ fn card_cite_rows(widgets: &Rc<Widgets>, hash: &str, popover: &gtk4::Popover) ->
 /// Notes, Search and links look documents up there.
 const HISTORY_ROWS: usize = 200;
 
+thread_local! {
+    static COVERS_DUE: RefCell<Vec<Box<dyn FnOnce()>>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Covers arrive one by one, and each one shown makes GTK lay out every card again; showing those
+/// that came in the same tenth of a second together lays the Library out once for all of them.
+fn show_cover_soon(show: Box<dyn FnOnce()>) {
+    let first = COVERS_DUE.with(|due| {
+        let mut due = due.borrow_mut();
+        due.push(show);
+        due.len() == 1
+    });
+    if first {
+        glib::timeout_add_local_once(std::time::Duration::from_millis(100), || {
+            for show in COVERS_DUE.with(|due| std::mem::take(&mut *due.borrow_mut())) {
+                show();
+            }
+        });
+    }
+}
+
 fn build_library_card(widgets: &Rc<Widgets>, entry: &LibraryEntry) -> gtk4::Widget {
     let size = widgets
         .config
@@ -1786,37 +1815,27 @@ fn build_library_card(widgets: &Rc<Widgets>, entry: &LibraryEntry) -> gtk4::Widg
         }
         slot.append(&pin);
     };
-    match thumbnail::cached_texture(&entry.hash, size) {
-        Some(texture) => show_cover(&cover_slot, &texture),
-        None => {
-            let icon_name = match entry.kind {
-                DocKind::Pdf => "x-office-document-symbolic",
-                DocKind::Epub => "accessories-dictionary-symbolic",
-            };
-            let icon = gtk4::Image::from_icon_name(icon_name);
-            icon.set_pixel_size((size / 2) as i32);
-            icon.add_css_class("dim-label");
-            icon.set_vexpand(true);
-            cover_slot.append(&icon);
-            let (kind, path, hash) = (entry.kind, entry.path.clone(), entry.hash.clone());
-            let slot = cover_slot.downgrade();
-            glib::spawn_future_local(async move {
-                let made = {
-                    let hash = hash.clone();
-                    gio::spawn_blocking(move || thumbnail::ensure_cached(kind, &path, &hash, size))
-                        .await
-                        .unwrap_or(false)
-                };
-                if !made {
-                    return;
-                }
-                if let (Some(slot), Some(texture)) =
-                    (slot.upgrade(), thumbnail::cached_texture(&hash, size))
-                {
-                    show_cover(&slot, &texture);
-                }
-            });
-        }
+    let icon_name = match entry.kind {
+        DocKind::Pdf => "x-office-document-symbolic",
+        DocKind::Epub => "accessories-dictionary-symbolic",
+    };
+    let icon = gtk4::Image::from_icon_name(icon_name);
+    icon.set_pixel_size((size / 2) as i32);
+    icon.add_css_class("dim-label");
+    icon.set_vexpand(true);
+    cover_slot.append(&icon);
+    {
+        let (kind, path, hash) = (entry.kind, entry.path.clone(), entry.hash.clone());
+        let slot = cover_slot.downgrade();
+        glib::spawn_future_local(async move {
+            if let Some(texture) = thumbnail::cover(kind, &path, &hash, size).await {
+                show_cover_soon(Box::new(move || {
+                    if let Some(slot) = slot.upgrade() {
+                        show_cover(&slot, &texture);
+                    }
+                }));
+            }
+        });
     }
     card.append(&cover_slot);
 

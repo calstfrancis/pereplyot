@@ -23,6 +23,9 @@ hayagriva = "0.10"
 gtk4 = { version = "0.11", features = ["v4_10"] }
 libadwaita = { version = "0.9", features = ["v1_4"] }
 glib = "0.22"
+# Covers are rendered straight from the file; same build fond-doc uses, so no new crate.
+pdfium-render = { workspace = true }
+futures-channel = "0.3"
 gio = "0.22"
 serde = { workspace = true }
 serde_json = { workspace = true }

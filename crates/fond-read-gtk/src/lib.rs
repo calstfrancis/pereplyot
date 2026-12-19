@@ -23,6 +23,7 @@ use gtk4::Orientation;
 mod anchor;
 pub mod annotation_store;
 pub mod annotations;
+pub mod background;
 pub mod bookaids;
 pub mod carry;
 pub mod cite_button;
