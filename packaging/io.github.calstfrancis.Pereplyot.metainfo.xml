@@ -59,6 +59,13 @@
 
   <!-- Release entries are added at actual release time, never for dev builds. -->
   <releases>
+    <release version="0.31.3" date="2026-12-19">
+      <description>
+        <p>0.31.3 "Swift Leaf" — documents open at once, even while the Library is making its cover
+        pictures; the start page shows sooner, with covers appearing as they are ready; and background
+        work gives way to the document being read.</p>
+      </description>
+    </release>
     <release version="0.31.2" date="2026-12-15">
       <description>
         <p>0.31.2 "Kept Pages" — changes made on another computer are kept: the Library adds what the other

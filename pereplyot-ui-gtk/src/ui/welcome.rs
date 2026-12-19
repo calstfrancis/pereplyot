@@ -10,7 +10,7 @@ use crate::ui::Widgets;
 use std::rc::Rc;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-pub(crate) const RELEASE_NAME: &str = "Kept Pages";
+pub(crate) const RELEASE_NAME: &str = "Swift Leaf";
 
 /// Show the window if this version has not been seen: the welcome the first time ever, What's
 /// New after an update. Called when the launcher is actually shown.
@@ -117,16 +117,16 @@ pub fn show(parent: &impl IsA<gtk4::Window>, first_run: bool) {
 /// Updated at release time, with `RELEASE_NAME`.
 pub(crate) const NEW: &[(&str, &str)] = &[
     (
-        "Changes from your other computer are kept",
-        "The Library adds what another computer added instead of saving over it, and a notebook changed on both computers keeps both versions.",
+        "Documents open at once",
+        "Opening a document no longer waits while the Library makes its cover pictures.",
     ),
     (
-        "Failed saves say so",
-        "If settings, your reading position or other data can't be saved, Pereplyot tells you what and why.",
+        "The start page shows sooner",
+        "Cover pictures load in the background and appear as they are ready.",
     ),
     (
-        "Tall pages draw quickly",
-        "Very tall pages, such as long scrolls or posters, are drawn in pieces and no longer freeze the window.",
+        "The reader comes first",
+        "Search indexing, cover-making and reading the text of scans give way while you read.",
     ),
 ];
 

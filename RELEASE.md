@@ -1,4 +1,4 @@
-# Pereplyot v0.31.2 "Kept Pages"
+# Pereplyot v0.31.3 "Swift Leaf"
 
 Install via Flatpak:
 
@@ -18,11 +18,11 @@ flatpak update io.github.calstfrancis.Pereplyot
 
 ### What's new
 
-**Changes from your other computer are kept.** The Library adds what another computer added instead of saving over it, and a notebook changed on both computers keeps both versions. A notebook changed elsewhere while it's open here reloads, keeping your place.
+**Documents open at once.** Opening a document no longer waits while the Library makes its cover pictures; with a big Library it now takes a fraction of a second instead of well over one.
 
-**Failed saves say so.** When settings, your reading position, bookmarks or other data can't be saved, Pereplyot now tells you what and why instead of failing quietly.
+**The start page shows sooner.** Cover pictures load in the background and appear as they are ready, so the window comes up straight away.
 
-**Tall pages draw quickly.** Very tall pages, such as long scrolls or posters, are drawn in pieces and no longer freeze the window.
+**The reader comes first.** Search indexing, cover-making and reading the text of scans give way while you are reading.
 
 ### Full changelog
 

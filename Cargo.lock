@@ -1660,7 +1660,7 @@ dependencies = [
 
 [[package]]
 name = "pereplyot-ui-gtk"
-version = "0.31.2"
+version = "0.31.3"
 dependencies = [
  "blake3",
  "chrono",

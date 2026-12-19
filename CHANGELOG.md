@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.31.3] "Swift Leaf" — 2026-12-19 — Documents open at once, even with a big Library
+
+### Fixed
+
+- **Opening a document no longer waits behind the Library's cover pictures.** Opening ran on the same shared worker queue as cover-making, so it waited until every cover still being made was done: with 204 documents, 1.5 s before anything happened. Opening now has a thread of its own and takes about 0.16 s.
+- **The start page shows sooner.** Cover pictures are loaded off the window and shown as they arrive, instead of every one being read before the window appears (with 204 documents, ready in about 0.4 s instead of 1.1 s). Covers are made one at a time on their own thread and drawn straight from the file, so a big scan is no longer read whole for its cover.
+- **Background work gives way to the reader.** Search indexing, cover-making and reading the text of scans pause their next step while the document in front of you is waiting for the PDF engine.
+
 ## [0.31.2] "Kept Pages" — 2026-12-15 — Changes from your other computer kept, and failed saves said out loud
 
 ### Fixed
