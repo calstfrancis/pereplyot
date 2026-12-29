@@ -556,6 +556,7 @@ fn build_reader(
         &text_toggle,
         &notes_toggle,
         &notebook_toggle,
+        &invert_button,
         &zoom_menu,
         &zoom_in,
         &zoom_out,

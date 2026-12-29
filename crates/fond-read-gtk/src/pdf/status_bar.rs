@@ -15,6 +15,7 @@ pub(super) fn build_status_bar(
     text_toggle: &gtk4::ToggleButton,
     notes_toggle: &gtk4::ToggleButton,
     notebook_toggle: &gtk4::ToggleButton,
+    page_colours: &gtk4::ToggleButton,
     zoom_menu: &gtk4::MenuButton,
     zoom_in: &gtk4::Button,
     zoom_out: &gtk4::Button,
@@ -23,12 +24,13 @@ pub(super) fn build_status_bar(
     let nav = nav.clone();
 
     // Status bar (house style, same classes as the main window's): page nav and search on
-    // the left/middle, the named pane toggles and zoom on the right, the reader-host footer (if the
+    // the left/middle, page colours, the named pane toggles and zoom on the right, the reader-host footer (if the
     // embedding app registered one) at the far right. Combines what used to be three
     // separate bottom rows — this tab's own nav+zoom bar, its search bar (previously its own
     // row above the page), and the host window's own footer bar below all of it — into one,
     // so the rest of the window is free for the document itself.
-    let statusbar = gtk4::Box::new(Orientation::Horizontal, 6);
+    // 4 px, not 6, so the page-colours button fits and the bar still sits at 1000 px.
+    let statusbar = gtk4::Box::new(Orientation::Horizontal, 4);
     statusbar.add_css_class("toolbar");
     statusbar.add_css_class("fond-chrome");
     statusbar.add_css_class("fond-statusbar");
@@ -69,6 +71,7 @@ pub(super) fn build_status_bar(
         let typography_button = typography_button.clone();
         text_toggle.connect_toggled(move |t| typography_button.set_visible(t.is_active()));
     }
+    statusbar.append(page_colours);
     statusbar.append(text_toggle);
     statusbar.append(notes_toggle);
     statusbar.append(notebook_toggle);
