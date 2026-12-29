@@ -10,7 +10,7 @@ use crate::ui::Widgets;
 use std::rc::Rc;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-pub(crate) const RELEASE_NAME: &str = "Swift Leaf";
+pub(crate) const RELEASE_NAME: &str = "Within Reach";
 
 /// Show the window if this version has not been seen: the welcome the first time ever, What's
 /// New after an update. Called when the launcher is actually shown.
@@ -115,20 +115,10 @@ pub fn show(parent: &impl IsA<gtk4::Window>, first_run: bool) {
 }
 
 /// Updated at release time, with `RELEASE_NAME`.
-pub(crate) const NEW: &[(&str, &str)] = &[
-    (
-        "Documents open at once",
-        "Opening a document no longer waits while the Library makes its cover pictures.",
-    ),
-    (
-        "The start page shows sooner",
-        "Cover pictures load in the background and appear as they are ready.",
-    ),
-    (
-        "The reader comes first",
-        "Search indexing, cover-making and reading the text of scans give way while you read.",
-    ),
-];
+pub(crate) const NEW: &[(&str, &str)] = &[(
+    "Page colours are back on the status bar",
+    "One click switches a PDF's pages between normal, dark and sepia; View → Page colours still works too.",
+)];
 
 const TRY: &[(&str, &str)] = &[
     (

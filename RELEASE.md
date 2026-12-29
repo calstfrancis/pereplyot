@@ -1,4 +1,4 @@
-# Pereplyot v0.31.3 "Swift Leaf"
+# Pereplyot v0.31.4 "Within Reach"
 
 Install via Flatpak:
 
@@ -18,11 +18,7 @@ flatpak update io.github.calstfrancis.Pereplyot
 
 ### What's new
 
-**Documents open at once.** Opening a document no longer waits while the Library makes its cover pictures; with a big Library it now takes a fraction of a second instead of well over one.
-
-**The start page shows sooner.** Cover pictures load in the background and appear as they are ready, so the window comes up straight away.
-
-**The reader comes first.** Search indexing, cover-making and reading the text of scans give way while you are reading.
+**Page colours are back on the status bar.** The button that switches the PDF's pages between normal, dark and sepia sits in the status bar again, just left of Reading. One click goes to the next colour; View → Page colours still works too.
 
 ### Full changelog
 

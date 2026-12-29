@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.31.4] "Within Reach" — 2026-12-29 — Page colours back on the status bar
+
+### Fixed
+
+- **The page-colours button is back in the PDF reader's status bar**, just left of *Reading*, where it was before 0.31.0. One click goes Normal, Dark, Sepia, and its tooltip names the colours now showing. View → Page colours still works. The status bar's gaps are 4 px instead of 6, so it still fits a 1000 px window.
+
 ## [0.31.3] "Swift Leaf" — 2026-12-19 — Documents open at once, even with a big Library
 
 ### Fixed
