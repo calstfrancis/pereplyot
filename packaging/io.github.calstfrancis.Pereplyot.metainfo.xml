@@ -59,6 +59,13 @@
 
   <!-- Release entries are added at actual release time, never for dev builds. -->
   <releases>
+    <release version="0.31.5" date="2026-12-31">
+      <description>
+        <p>0.31.5 "Close to Home" — with the data in a synced or network folder, the start page appears
+        at once and opening a document no longer freezes on saves; moving notes in or out of a sync
+        folder shows that it is working.</p>
+      </description>
+    </release>
     <release version="0.31.4" date="2026-12-29">
       <description>
         <p>0.31.4 "Within Reach" — the page-colours button (normal, dark, sepia) is back in the PDF

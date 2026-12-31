@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.31.5] "Close to Home" — 2026-12-31 — No more waiting on a synced data folder
+
+### Fixed
+
+- **Start-up no longer waits on a synced or network data folder.** With the data kept in a sync folder on a network mount (such as rclone with pCloud), the start page read every Library card's reading progress before it appeared, one network trip each: about 8 seconds with 100 documents. The cards now show at once and fill in their progress a moment later (0.25 s on the same folder).
+- **Opening and reading don't freeze on saves.** Saves of settings, reading position, bookmarks, History and the rest now happen on a background thread, and what was read before is kept in memory until the file changes. On a slow folder, opening went from 2.6 s to 1.6 s and the longest freeze from 2.5 s to 0.6 s. Anything still being saved is written before Pereplyot closes.
+- **Moving notes in or out of a sync folder says it's working.** Backup and sync shows "Copying your notes…" until the copy is done and Pereplyot restarts.
+
 ## [0.31.4] "Within Reach" — 2026-12-29 — Page colours back on the status bar
 
 ### Fixed

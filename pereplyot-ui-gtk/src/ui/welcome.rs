@@ -10,7 +10,7 @@ use crate::ui::Widgets;
 use std::rc::Rc;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-pub(crate) const RELEASE_NAME: &str = "Within Reach";
+pub(crate) const RELEASE_NAME: &str = "Close to Home";
 
 /// Show the window if this version has not been seen: the welcome the first time ever, What's
 /// New after an update. Called when the launcher is actually shown.
@@ -115,10 +115,16 @@ pub fn show(parent: &impl IsA<gtk4::Window>, first_run: bool) {
 }
 
 /// Updated at release time, with `RELEASE_NAME`.
-pub(crate) const NEW: &[(&str, &str)] = &[(
-    "Page colours are back on the status bar",
-    "One click switches a PDF's pages between normal, dark and sepia; View → Page colours still works too.",
-)];
+pub(crate) const NEW: &[(&str, &str)] = &[
+    (
+        "No waiting on a synced data folder",
+        "With your data in a sync folder on a network mount, the start page appears at once.",
+    ),
+    (
+        "No freezes while saving",
+        "Your place, settings and History are saved in the background.",
+    ),
+];
 
 const TRY: &[(&str, &str)] = &[
     (
