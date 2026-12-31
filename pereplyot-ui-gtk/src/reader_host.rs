@@ -11,7 +11,7 @@
 //!   piggyback on.
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use fond_read_gtk::fsutil;
@@ -417,6 +417,26 @@ pub fn cited_elsewhere(hash: &str) -> bool {
 
 /// How many annotations are stored locally for a content hash.
 /// The bibliography key a document is cited by, wherever Pereplyot keeps its own record of it.
+/// Read what opening `hash` from `path` will ask for, so that the GTK thread then finds it in
+/// memory instead of waiting on a slow or network data folder. Call off the GTK thread.
+pub fn prefetch(hash: &str, path: &Path) {
+    let _ = LocalMeta::load(hash);
+    let _ = citation_key_of(hash);
+    let _ = fsutil::read_cached(&annotations_path(hash));
+    for earlier in crate::paths::earlier_hashes(path, hash) {
+        let _ = local_annotation_count(&earlier);
+    }
+}
+
+/// Whether reading progress is already in memory, as `(hash, progress)` pairs, for each of
+/// `hashes`. Call off the GTK thread.
+pub fn saved_progress_of(hashes: &[String]) -> Vec<(String, Option<fond_annot::Progress>)> {
+    hashes
+        .iter()
+        .map(|h| (h.clone(), saved_progress(h)))
+        .collect()
+}
+
 pub fn citation_key_of(hash: &str) -> Option<String> {
     crate::bib_store::load(hash)
         .map(|r| r.key)
@@ -426,7 +446,7 @@ pub fn citation_key_of(hash: &str) -> Option<String> {
 
 pub fn local_annotation_count(hash: &str) -> usize {
     let path = data_dir().join("annotations").join(format!("{hash}.json"));
-    fs::read_to_string(&path)
+    fsutil::read_cached(&path)
         .ok()
         .and_then(|t| fond_annot::AnnotationSidecar::parse(&t, &path).ok())
         .map_or(0, |s| s.annotations.len())

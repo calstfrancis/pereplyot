@@ -1,6 +1,9 @@
+use std::collections::{HashMap, VecDeque};
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::{Condvar, Mutex, MutexGuard, OnceLock};
+use std::time::{Duration, SystemTime};
 
 fn sibling(path: &Path, suffix: &str) -> PathBuf {
     let mut name = path
@@ -43,7 +46,144 @@ pub fn write_atomic(path: &Path, contents: &[u8]) -> std::io::Result<()> {
             let _ = d.sync_all();
         }
     }
+    match std::str::from_utf8(contents) {
+        Ok(text) => remember_read(path, text),
+        Err(_) => forget_read(path),
+    }
     Ok(())
+}
+
+type Stamp = (Option<SystemTime>, u64);
+
+fn stamp_of(path: &Path) -> Option<Stamp> {
+    fs::metadata(path)
+        .ok()
+        .map(|m| (m.modified().ok(), m.len()))
+}
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+// The data folder can be on a network mount, where every read is a round trip: a file that
+// hasn't changed since it was last read or written is served from memory.
+fn read_cache() -> &'static Mutex<HashMap<PathBuf, (Stamp, String)>> {
+    static CACHE: OnceLock<Mutex<HashMap<PathBuf, (Stamp, String)>>> = OnceLock::new();
+    CACHE.get_or_init(Default::default)
+}
+
+fn remember_read(path: &Path, text: &str) {
+    if let Some(stamp) = stamp_of(path) {
+        lock(read_cache()).insert(path.to_path_buf(), (stamp, text.to_string()));
+    }
+}
+
+fn forget_read(path: &Path) {
+    lock(read_cache()).remove(path);
+}
+
+fn cached_read(path: &Path) -> Option<String> {
+    let stamp = stamp_of(path)?;
+    let cache = lock(read_cache());
+    let (seen, text) = cache.get(path)?;
+    (*seen == stamp).then(|| text.clone())
+}
+
+struct Job {
+    contents: Vec<u8>,
+    what: String,
+    generation: u64,
+}
+
+#[derive(Default)]
+struct Queue {
+    order: VecDeque<PathBuf>,
+    latest: HashMap<PathBuf, Job>,
+    writing: bool,
+    generation: u64,
+}
+
+static WRITER_RUNNING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn queue() -> &'static (Mutex<Queue>, Condvar) {
+    static QUEUE: OnceLock<(Mutex<Queue>, Condvar)> = OnceLock::new();
+    QUEUE.get_or_init(|| {
+        let spawned = std::thread::Builder::new()
+            .name("fsutil-saves".into())
+            .spawn(write_queued);
+        WRITER_RUNNING.store(spawned.is_ok(), std::sync::atomic::Ordering::Release);
+        Default::default()
+    })
+}
+
+fn write_queued() {
+    let (q, wake) = queue();
+    loop {
+        let (path, contents, what, generation) = {
+            let mut q = lock(q);
+            while q.order.is_empty() {
+                q = wake.wait(q).unwrap_or_else(|e| e.into_inner());
+            }
+            let path = q.order.pop_front().expect("not empty");
+            let job = &q.latest[&path];
+            let taken = (job.contents.clone(), job.what.clone(), job.generation);
+            q.writing = true;
+            (path, taken.0, taken.1, taken.2)
+        };
+        if let Err(e) = write_atomic(&path, &contents) {
+            report_save_problem(&what, &e);
+        }
+        let mut q = lock(q);
+        q.writing = false;
+        if q.latest
+            .get(&path)
+            .is_some_and(|j| j.generation == generation)
+        {
+            q.latest.remove(&path);
+        } else {
+            q.order.push_back(path);
+        }
+        wake.notify_all();
+    }
+}
+
+fn pending(path: &Path) -> Option<Vec<u8>> {
+    lock(&queue().0)
+        .latest
+        .get(path)
+        .map(|j| j.contents.clone())
+}
+
+/// The file's text, as [`load_checked`] would see it: a save still queued, else the copy read
+/// before if the file hasn't changed since, else the disk.
+pub fn read_cached(path: &Path) -> std::io::Result<String> {
+    if let Some(text) = pending(path).and_then(|b| String::from_utf8(b).ok()) {
+        return Ok(text);
+    }
+    if let Some(text) = cached_read(path) {
+        return Ok(text);
+    }
+    let text = fs::read_to_string(path)?;
+    remember_read(path, &text);
+    Ok(text)
+}
+
+/// Wait, up to `limit`, until every queued save is on disk. True if they all are.
+pub fn flush_saves(limit: Duration) -> bool {
+    let (q, wake) = queue();
+    let deadline = std::time::Instant::now() + limit;
+    let mut q = lock(q);
+    while !q.order.is_empty() || q.writing {
+        let left = deadline.saturating_duration_since(std::time::Instant::now());
+        if left.is_zero() {
+            return false;
+        }
+        q = wake
+            .wait_timeout(q, left)
+            .unwrap_or_else(|e| e.into_inner())
+            .0;
+    }
+    true
 }
 
 type ShowMessage = Box<dyn Fn(&str)>;
@@ -103,9 +243,36 @@ pub fn report_save_problem(what: &str, err: &std::io::Error) {
     });
 }
 
-/// [`write_atomic`], telling the person if it fails (see [`report_save_problem`]). `what` names the
-/// thing in a sentence: "your bookmarks", "the Library".
-pub fn save_reporting(path: &Path, contents: &[u8], what: &str) -> bool {
+/// [`write_atomic`] on the saving thread, so the caller never waits on the disk, telling the person
+/// if it fails (see [`report_save_problem`]). Until it is written, [`load_checked`] returns what was
+/// queued. A later save of the same file replaces one still waiting. `what` names the thing in a
+/// sentence: "your bookmarks", "the Library".
+pub fn save_reporting(path: &Path, contents: &[u8], what: &str) {
+    let (q, wake) = queue();
+    if !WRITER_RUNNING.load(std::sync::atomic::Ordering::Acquire) {
+        save_reporting_now(path, contents, what);
+        return;
+    }
+    let mut q = lock(q);
+    q.generation += 1;
+    let generation = q.generation;
+    let path = path.to_path_buf();
+    if !q.latest.contains_key(&path) {
+        q.order.push_back(path.clone());
+    }
+    q.latest.insert(
+        path,
+        Job {
+            contents: contents.to_vec(),
+            what: what.to_string(),
+            generation,
+        },
+    );
+    wake.notify_all();
+}
+
+/// [`save_reporting`], written before it returns. False if it failed.
+pub fn save_reporting_now(path: &Path, contents: &[u8], what: &str) -> bool {
     match write_atomic(path, contents) {
         Ok(()) => true,
         Err(e) => {
@@ -152,6 +319,7 @@ pub enum Loaded<T> {
 /// Rename a file that won't parse to `<name>.corrupt-<unix time>`, out of the way of the next
 /// save.
 pub fn set_aside(path: &Path) -> PathBuf {
+    forget_read(path);
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
@@ -172,12 +340,23 @@ pub fn set_aside(path: &Path) -> PathBuf {
 /// instead of being left to be overwritten by the next save, and `<name>.bak` is tried as a
 /// fallback.
 pub fn load_checked<T>(path: &Path, parse: impl Fn(&str) -> Option<T>) -> Loaded<T> {
+    if let Some(queued) = pending(path) {
+        if let Some(v) = std::str::from_utf8(&queued).ok().and_then(&parse) {
+            return Loaded::Ok(v);
+        }
+    }
+    if let Some(v) = cached_read(path).as_deref().and_then(&parse) {
+        return Loaded::Ok(v);
+    }
     // A read that fails for a reason other than the file not being there (a sync client holding
     // it, a network drive hiccup) is tried again before the file is judged unreadable.
     let mut attempt = 0;
     let text = loop {
         match fs::read_to_string(path) {
-            Ok(t) => break Some(t),
+            Ok(t) => {
+                remember_read(path, &t);
+                break Some(t);
+            }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Loaded::Missing,
             Err(e) if e.kind() == std::io::ErrorKind::InvalidData => break Some(String::new()),
             Err(_) if attempt < 3 => {
@@ -298,11 +477,39 @@ mod tests {
     }
 
     #[test]
+    fn a_queued_save_is_read_back_at_once_and_the_newest_reaches_the_disk() {
+        let d = dir("queued");
+        let p = d.join("meta.json");
+        for n in 1..=50 {
+            save_reporting(&p, n.to_string().as_bytes(), "test");
+            match load_checked(&p, parse_num) {
+                Loaded::Ok(v) => assert_eq!(v, n),
+                _ => panic!("expected the queued value"),
+            }
+        }
+        assert!(flush_saves(Duration::from_secs(10)));
+        assert_eq!(fs::read_to_string(&p).unwrap(), "50");
+    }
+
+    #[test]
+    fn a_change_made_by_someone_else_is_not_hidden_by_the_cache() {
+        let d = dir("cache");
+        let p = d.join("cfg.json");
+        write_atomic(&p, b"1").unwrap();
+        assert!(matches!(load_checked(&p, parse_num), Loaded::Ok(1)));
+        std::thread::sleep(Duration::from_millis(20));
+        fs::write(&p, b"222").unwrap();
+        assert!(matches!(load_checked(&p, parse_num), Loaded::Ok(222)));
+        fs::remove_file(&p).unwrap();
+        assert!(matches!(load_checked(&p, parse_num), Loaded::Missing));
+    }
+
+    #[test]
     fn a_failed_save_is_reported_and_says_why() {
         let d = dir("failed-save");
         let blocker = d.join("file");
         fs::write(&blocker, b"x").unwrap();
-        assert!(!save_reporting(
+        assert!(!save_reporting_now(
             &blocker.join("child.json"),
             b"1",
             "your bookmarks"

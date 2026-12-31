@@ -458,6 +458,7 @@ fn main() -> glib::ExitCode {
     app.connect_shutdown(|_| {
         fond_read_gtk::notebook_ui::flush();
         porog_status::flush();
+        fond_read_gtk::fsutil::flush_saves(std::time::Duration::from_secs(20));
     });
     app.run()
 }

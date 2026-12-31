@@ -482,13 +482,24 @@ fn ask_to_sync(c: &Rc<Ctx>, name: &str, folder: PathBuf) {
 /// Moves the data into a sync folder (or back out of one with `None`), then relaunches.
 fn switch_data(c: &Rc<Ctx>, folder: Option<PathBuf>) {
     let c = c.clone();
+    let working = adw::Toast::new(if folder.is_some() {
+        "Copying your notes to the shared folder… Pereplyot restarts when it's done"
+    } else {
+        "Copying your notes to this computer… Pereplyot restarts when it's done"
+    });
+    working.set_timeout(0);
+    c.toasts.add_toast(working.clone());
     glib::spawn_future_local(async move {
-        let done = gio::spawn_blocking(move || match folder {
-            Some(f) => sync_folder::use_folder(&f),
-            None => sync_folder::stop(),
+        let done = gio::spawn_blocking(move || {
+            fond_read_gtk::fsutil::flush_saves(std::time::Duration::from_secs(60));
+            match folder {
+                Some(f) => sync_folder::use_folder(&f),
+                None => sync_folder::stop(),
+            }
         })
         .await
         .unwrap_or_else(|_| Err("it stopped unexpectedly".into()));
+        working.dismiss();
         match done {
             Ok(()) => {
                 if !relaunch(&c.widgets) {

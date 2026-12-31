@@ -854,6 +854,7 @@ pub fn open_path_with_host(
                     fond_read_gtk::perf::mark("hash job started");
                     let hash = crate::paths::hash_file(&path)?;
                     let similar = find_similar(&path, kind, &hash);
+                    reader_host::prefetch(&hash, &path);
                     let title = (!has_title).then(|| {
                         sniff_title(kind, &path).unwrap_or_else(|| {
                             file_stem(&path).unwrap_or_else(|| "Untitled".to_string())
@@ -1611,11 +1612,14 @@ fn rebuild_library_cards(widgets: &Rc<Widgets>) {
         "This shelf is empty — right-click a document in the Library to move it here."
     });
 
+    let mut progress_labels = ProgressLabels::new();
     for entry in entries {
-        widgets
-            .library_flow
-            .insert(&build_library_card(widgets, &entry), -1);
+        widgets.library_flow.insert(
+            &build_library_card(widgets, &entry, &mut progress_labels),
+            -1,
+        );
     }
+    fill_card_progress(progress_labels);
 }
 
 fn show_card_menu(widgets: &Rc<Widgets>, hash: &str, anchor: &gtk4::Button) {
@@ -1775,7 +1779,53 @@ fn show_cover_soon(show: Box<dyn FnOnce()>) {
     }
 }
 
-fn build_library_card(widgets: &Rc<Widgets>, entry: &LibraryEntry) -> gtk4::Widget {
+type ProgressLabels = Vec<(String, DocKind, glib::WeakRef<gtk4::Label>)>;
+
+fn progress_text(kind: DocKind, progress: Option<fond_annot::Progress>) -> String {
+    match progress {
+        Some(p) if p.of > 0 => {
+            let unit = match kind {
+                DocKind::Pdf => "p.",
+                DocKind::Epub => "ch.",
+            };
+            format!(
+                "{unit} {} of {} · {}%",
+                p.page,
+                p.of,
+                (p.page * 100 / p.of).min(100)
+            )
+        }
+        _ => "Not started".to_string(),
+    }
+}
+
+fn fill_card_progress(labels: ProgressLabels) {
+    if labels.is_empty() {
+        return;
+    }
+    glib::spawn_future_local(async move {
+        let hashes: Vec<String> = labels.iter().map(|(h, _, _)| h.clone()).collect();
+        let Some(found) =
+            fond_read_gtk::background::on_own_thread("pereplyot-progress", move || {
+                reader_host::saved_progress_of(&hashes)
+            })
+            .await
+        else {
+            return;
+        };
+        for ((_, kind, label), (_, progress)) in labels.iter().zip(found) {
+            if let Some(label) = label.upgrade() {
+                label.set_text(&progress_text(*kind, progress));
+            }
+        }
+    });
+}
+
+fn build_library_card(
+    widgets: &Rc<Widgets>,
+    entry: &LibraryEntry,
+    progress_labels: &mut ProgressLabels,
+) -> gtk4::Widget {
     let size = widgets
         .config
         .borrow()
@@ -1847,25 +1897,12 @@ fn build_library_card(widgets: &Rc<Widgets>, entry: &LibraryEntry) -> gtk4::Widg
     title.set_max_width_chars((size / 8).max(8) as i32);
     card.append(&title);
 
-    let progress_text = match reader_host::saved_progress(&entry.hash) {
-        Some(p) if p.of > 0 => {
-            let unit = match entry.kind {
-                DocKind::Pdf => "p.",
-                DocKind::Epub => "ch.",
-            };
-            format!(
-                "{unit} {} of {} · {}%",
-                p.page,
-                p.of,
-                (p.page * 100 / p.of).min(100)
-            )
-        }
-        _ => "Not started".to_string(),
-    };
-    let progress = gtk4::Label::new(Some(&progress_text));
+    // Filled in by `fill_card_progress`: the progress files may be on a slow or network folder.
+    let progress = gtk4::Label::new(Some(" "));
     progress.add_css_class("dim-label");
     progress.add_css_class("caption");
     card.append(&progress);
+    progress_labels.push((entry.hash.clone(), entry.kind, progress.downgrade()));
 
     let button = gtk4::Button::new();
     button.add_css_class("flat");
