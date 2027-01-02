@@ -894,7 +894,7 @@ import sys, zipfile
 work, port = sys.argv[1], sys.argv[2]
 cont='<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'
 opf='<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Net</dc:title><dc:identifier id="id">x</dc:identifier></metadata><manifest><item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c1"/></spine></package>'
-ch=f'<html xmlns="http://www.w3.org/1999/xhtml"><head><link rel="stylesheet" href="http://127.0.0.1:{port}/s.css"/></head><body><h1>N</h1><img src="http://127.0.0.1:{port}/i.png"/><iframe src="http://127.0.0.1:{port}/f"></iframe><p>text</p></body></html>'
+ch=f'<html xmlns="http://www.w3.org/1999/xhtml"><head><link rel="stylesheet" href="http://127.0.0.1:{port}/s.css"/></head><body><h1>N</h1><img src="http://127.0.0.1:{port}/i.png"/><iframe src="http://127.0.0.1:{port}/f"></iframe><img src="file://{work}/probe.fifo"/><p>text</p></body></html>'
 z=zipfile.ZipFile(work+'/net.epub','w',zipfile.ZIP_DEFLATED)
 z.writestr('mimetype','application/epub+zip',compress_type=zipfile.ZIP_STORED)
 z.writestr('META-INF/container.xml',cont); z.writestr('OEBPS/content.opf',opf); z.writestr('OEBPS/c1.xhtml',ch); z.close()
@@ -910,13 +910,18 @@ socketserver.TCPServer.allow_reuse_address = True
 socketserver.TCPServer(('127.0.0.1', int(sys.argv[1])), H).serve_forever()
 PY
     local server=$!
+    rm -f "$WORK/probe.fifo" "$WORK/probe.log"
+    mkfifo "$WORK/probe.fifo"
+    python3 -c 'import sys; open(sys.argv[1], "w").close(); open(sys.argv[2], "w").write("opened")' "$WORK/probe.fifo" "$WORK/probe.log" &
+    local probe=$!
     start_app "$WORK/net.epub"
-    reader_window >/dev/null || { check "epubnet: the book opens" 0; stop_app; kill "$server" 2>/dev/null; return; }
+    reader_window >/dev/null || { check "epubnet: the book opens" 0; stop_app; kill "$server" "$probe" 2>/dev/null; return; }
     sleep 6
     check "epubnet: a book's remote images, stylesheets and frames are never requested" "$([ ! -s "$WORK/net.log" ] && echo 1 || echo 0)" "(requests: $(tr '\n' ' ' <"$WORK/net.log"))"
     check "epubnet: and no browser is started by it" "$([ -z "$(xdotool search --onlyvisible --name 'Firefox|Chrom' 2>/dev/null)" ] && echo 1 || echo 0)"
+    check "epubnet: a book cannot read files outside itself" "$([ ! -s "$WORK/probe.log" ] && echo 1 || echo 0)"
     stop_app
-    kill "$server" 2>/dev/null
+    kill "$server" "$probe" 2>/dev/null
 }
 
 run_multi_case() {

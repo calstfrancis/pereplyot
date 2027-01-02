@@ -131,7 +131,9 @@ fn render_uncached(kind: DocKind, path: &Path, width: u32) -> Option<gdk::Textur
             let page = doc.pages().get(0).ok()?;
             let bitmap = page
                 .render_with_config(
-                    &PdfRenderConfig::new().set_target_width(width.max(1) as Pixels),
+                    &PdfRenderConfig::new()
+                        .set_target_width(width.max(1) as Pixels)
+                        .set_maximum_height((width.max(1) * 4) as Pixels),
                 )
                 .ok()?;
             let (w, h) = (bitmap.width(), bitmap.height());
@@ -144,5 +146,50 @@ fn render_uncached(kind: DocKind, path: &Path, width: u32) -> Option<gdk::Textur
             let bytes = fond_read_gtk::epub_cover::cover_bytes(path)?;
             gdk::Texture::from_bytes(&glib::Bytes::from_owned(bytes)).ok()
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tall_pdf(path: &Path, width: u32) {
+        let page = format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {width} 14400] >>");
+        let objs = [
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            page.as_str(),
+        ];
+        let mut out = b"%PDF-1.4\n".to_vec();
+        let mut offsets = Vec::new();
+        for (i, o) in objs.iter().enumerate() {
+            offsets.push(out.len());
+            out.extend(format!("{} 0 obj\n{o}\nendobj\n", i + 1).bytes());
+        }
+        let xref = out.len();
+        out.extend(b"xref\n0 4\n0000000000 65535 f \n");
+        for o in offsets {
+            out.extend(format!("{o:010} 00000 n \n").bytes());
+        }
+        out.extend(
+            format!("trailer\n<< /Size 4 /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n").bytes(),
+        );
+        std::fs::write(path, out).unwrap();
+    }
+
+    #[test]
+    fn a_page_of_any_shape_gives_a_thumbnail_of_sane_size() {
+        if fond_read_gtk::pdfium::get().is_err() {
+            return;
+        }
+        let path = std::env::temp_dir().join(format!("pp-tall-{}.pdf", std::process::id()));
+        tall_pdf(&path, 100);
+        let texture = render_uncached(DocKind::Pdf, &path, 560).expect("a thumbnail");
+        assert!(texture.height() <= 560 * 4, "height {}", texture.height());
+        tall_pdf(&path, 1);
+        if let Some(texture) = render_uncached(DocKind::Pdf, &path, 560) {
+            assert!(texture.height() <= 560 * 4, "height {}", texture.height());
+        }
+        let _ = std::fs::remove_file(&path);
     }
 }

@@ -68,7 +68,7 @@ pub(super) fn link_destination(r: &ReaderState, page: u16, x: f64, y: f64) -> Op
 
 /// If a click at pixel `(px, py)` of a `render_w`×`render_h` render of `page` landed on a
 /// link, follow it and report true. Internal links jump (remembering where we were); web
-/// links open in the default handler.
+/// links open in the default handler once the reader has seen the address and agreed.
 pub(super) fn follow_link(
     reader: &Rc<RefCell<ReaderState>>,
     page: u16,
@@ -94,16 +94,7 @@ pub(super) fn follow_link(
             true
         }
         Some(LinkTarget::Uri(uri)) => {
-            if uri.starts_with("http://")
-                || uri.starts_with("https://")
-                || uri.starts_with("mailto:")
-            {
-                gtk4::UriLauncher::new(&uri).launch(
-                    gtk4::Window::NONE,
-                    gtk4::gio::Cancellable::NONE,
-                    |_| {},
-                );
-            }
+            crate::outside_links::open_document_link(&uri);
             true
         }
         None => false,

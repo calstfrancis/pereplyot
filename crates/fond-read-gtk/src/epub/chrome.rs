@@ -159,7 +159,7 @@ pub(super) fn epub_go_to(
         uri.push('#');
         uri.push_str(fragment);
     }
-    view.load_uri(&uri);
+    super::web_view_setup::load_book_page(view, &uri);
 
     let r = state.borrow();
     let percent = if !r.spine.is_empty() {

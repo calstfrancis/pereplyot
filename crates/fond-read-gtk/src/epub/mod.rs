@@ -129,6 +129,7 @@ pub fn show_epub_reader(
     }
     crate::perf::watch_main_loop();
     crate::perf::mark("show_epub_reader start");
+    web_view_setup::start_book_filter();
 
     // An unpacked book opens at once; one that has to be unpacked first is unpacked on a worker
     // thread, so a big book does not freeze the window while it is.

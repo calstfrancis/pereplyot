@@ -238,13 +238,24 @@ fn region<'p>(
     page.render_with_config(&config).ok()
 }
 
+/// The most pixels one page picture may have. A page can be given any shape; one a point wide
+/// and hundreds of metres tall would otherwise ask for gigabytes of memory at a normal width.
+const MAX_PAGE_PIXELS: u32 = 64_000_000;
+
+fn max_height_for(width: u32) -> pdfium_render::prelude::Pixels {
+    (MAX_PAGE_PIXELS / width.max(1)).clamp(1, i32::MAX as u32) as pdfium_render::prelude::Pixels
+}
+
 fn render(doc: &pdfium_render::prelude::PdfDocument<'_>, job: Job) -> Option<Rendered> {
     use pdfium_render::prelude::{PdfRenderConfig, Pixels};
     let Job { key, .. } = job;
     let page = doc.pages().get(key.page).ok()?;
     let bitmap = match key.tile {
         None if key.crop.is_none() => {
-            let config = PdfRenderConfig::new().set_target_width(key.width.max(1) as Pixels);
+            let width = key.width.max(1);
+            let config = PdfRenderConfig::new()
+                .set_target_width(width as Pixels)
+                .set_maximum_height(max_height_for(width));
             page.render_with_config(&config).ok()?
         }
         None => {

@@ -45,6 +45,7 @@ pub mod layer;
 pub mod lookup;
 pub mod notebook;
 pub mod notebook_ui;
+pub mod outside_links;
 mod page_geom;
 pub mod page_numbers;
 pub mod palette;
