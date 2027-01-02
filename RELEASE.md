@@ -1,4 +1,4 @@
-# Pereplyot v0.31.5 "Close to Home"
+# Pereplyot v0.32.0 "Safe Pages"
 
 Install via Flatpak:
 
@@ -18,9 +18,11 @@ flatpak update io.github.calstfrancis.Pereplyot
 
 ### What's new
 
-**No waiting on a synced data folder.** If Pereplyot's data is in a sync folder on a network mount, the start page now appears at once instead of after several seconds, and opening a document no longer freezes while settings and your place are saved.
+**Links show where they go.** Before a link in a PDF or EPUB opens your browser or mail app, Pereplyot shows its full address and asks.
 
-**Moving your notes says it's working.** Backup and sync shows that it is copying your notes until it is done and Pereplyot restarts.
+**Books stay in their own folder.** An EPUB can only load its own files, is unpacked without any links to other files, and can't fill your disk by understating its size.
+
+**Sturdier with odd files.** Covers are checked before they are decoded, pages of absurd shape can't use up memory, and the bundled PDFium moves from 152 to 162.
 
 ### Full changelog
 

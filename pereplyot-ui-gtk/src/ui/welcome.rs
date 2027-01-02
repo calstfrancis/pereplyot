@@ -10,7 +10,7 @@ use crate::ui::Widgets;
 use std::rc::Rc;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-pub(crate) const RELEASE_NAME: &str = "Close to Home";
+pub(crate) const RELEASE_NAME: &str = "Safe Pages";
 
 /// Show the window if this version has not been seen: the welcome the first time ever, What's
 /// New after an update. Called when the launcher is actually shown.
@@ -117,12 +117,16 @@ pub fn show(parent: &impl IsA<gtk4::Window>, first_run: bool) {
 /// Updated at release time, with `RELEASE_NAME`.
 pub(crate) const NEW: &[(&str, &str)] = &[
     (
-        "No waiting on a synced data folder",
-        "With your data in a sync folder on a network mount, the start page appears at once.",
+        "Links show where they go",
+        "Before a link in a document opens your browser, you see its full address.",
     ),
     (
-        "No freezes while saving",
-        "Your place, settings and History are saved in the background.",
+        "Books stay in their own folder",
+        "An EPUB can only load its own files, and never links to others on your computer.",
+    ),
+    (
+        "Newer PDFium",
+        "PDFs are drawn by PDFium 162, with its latest security fixes.",
     ),
 ];
 

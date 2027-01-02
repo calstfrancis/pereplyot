@@ -59,6 +59,13 @@
 
   <!-- Release entries are added at actual release time, never for dev builds. -->
   <releases>
+    <release version="0.32.0" date="2027-01-02">
+      <description>
+        <p>0.32.0 "Safe Pages" — links in documents show their address before they open, EPUBs can
+        only load their own files and unpack safely, covers and odd-shaped pages can't use up memory,
+        and PDFium moves to 162.</p>
+      </description>
+    </release>
     <release version="0.31.5" date="2026-12-31">
       <description>
         <p>0.31.5 "Close to Home" — with the data in a synced or network folder, the start page appears

@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.32.0] "Safe Pages" — 2027-01-02 — Safer with PDFs and EPUBs from anywhere
+
+### Security
+
+- **Links in documents show where they go.** Clicking a web or email link in a PDF or EPUB now shows its full address and asks before your browser or mail app opens it. Links to files, programs or any other kind of address still never open, and neither do addresses that hide invisible or right-to-left characters.
+- **An EPUB can only load its own files.** A book could point a picture at any file on your computer, even one that never stops reading and would hang the reader. Now everything but the book's own files, and pictures written into its pages, is blocked before it is asked for, along with anything on the web as before.
+- **Unpacking an EPUB keeps to its own folder.** Only plain files are unpacked; links inside a book, which could point the reader at other files, are left out, and the 4 GB limit now counts what is actually written, since a zip can understate its size. Books unpacked by earlier versions are checked once for links.
+- **Covers are read without unpacking the book.** The Library reads an EPUB's cover straight from the file, and only decodes a PNG, JPEG, GIF or WebP whose size is sensible. Covers of new books also appear a little sooner.
+- **Pages of absurd shape can't use up memory.** A page drawn at normal width is capped at 64 megapixels, and Library thumbnails at four times their width.
+- **PDFium 162.** The bundled PDF engine moves from 152 to 162, with the security fixes made since. As before, it is built without JavaScript or XFA forms, so scripts in a PDF never run.
+
 ## [0.31.5] "Close to Home" — 2026-12-31 — No more waiting on a synced data folder
 
 ### Fixed
